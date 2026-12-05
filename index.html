@@ -10,13 +10,13 @@
 @media(prefers-color-scheme:dark){:root{--bg:#0e121c;--card:#171d2b;--tx:#e8ecf6;--mut:#8f9ab3;--bd:#26304a;--pri:#5b8bff;--pri2:#7aa0ff;--side:#0a0f1c}}
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.5 "Segoe UI",system-ui,Arial,sans-serif;background:var(--bg);color:var(--tx)}
-button,input,select{font:inherit;color:inherit}
-.btn{background:var(--pri);color:#fff;border:0;padding:9px 16px;border-radius:8px;font-weight:600;cursor:pointer}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{background:var(--pri);color:#fff;border:0;padding:9px 16px;border-radius:8px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .btn:hover{background:var(--pri2)}.btn:disabled{opacity:.6;cursor:wait}
 .btn.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}.btn.sec:hover{background:var(--bd)}
-.btn.bad{background:var(--bad)}.btn.sm{padding:5px 10px;font-size:12.5px}
-input,select{width:100%;padding:9px 11px;border:1px solid var(--bd);border-radius:8px;background:var(--card)}
-input:focus,select:focus{outline:2px solid var(--pri);outline-offset:-1px}
+.btn.bad{background:var(--bad);color:#fff}.btn.sm{padding:5px 10px;font-size:12.5px}
+input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--bd);border-radius:8px;background:var(--card)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--pri);outline-offset:-1px}
 label{display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:12px 0 4px}
 .center{min-height:100vh;display:grid;place-items:center;padding:20px}
 .box{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:32px 28px;width:100%;max-width:400px;box-shadow:0 8px 30px rgba(15,27,61,.08)}
@@ -41,8 +41,8 @@ main{padding:26px 30px;min-width:0}
 .stat{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:18px}
 .stat span{color:var(--mut);font-size:13px}.stat b{display:block;font-size:34px;line-height:1.2}
 .panel{background:var(--card);border:1px solid var(--bd);border-radius:14px;overflow:hidden}
-.tools{display:flex;gap:10px;padding:12px;flex-wrap:wrap;border-bottom:1px solid var(--bd)}
-.tools input{max-width:280px}.tools select{max-width:170px}
+.tools{display:flex;gap:10px;padding:12px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--bd)}
+.tools input{max-width:260px}.tools select{max-width:210px}
 .tw{overflow-x:auto}
 table{width:100%;border-collapse:collapse;white-space:nowrap}
 th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--bd)}
@@ -53,15 +53,22 @@ tr:last-child td{border-bottom:0}td.act{text-align:right;display:flex;gap:6px;ju
 dialog{border:1px solid var(--bd);border-radius:16px;background:var(--card);color:var(--tx);padding:24px;width:min(560px,94vw);max-height:90vh}
 dialog::backdrop{background:rgba(10,15,28,.55)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.grid .full{grid-column:1/-1}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 14px}
 .row{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
 #toast{position:fixed;bottom:22px;right:22px;background:var(--ok);color:#fff;padding:11px 18px;border-radius:10px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:99;max-width:80vw}
 #toast.show{opacity:1}#toast.bad{background:var(--bad)}
-.note{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--bad);border-radius:10px;padding:14px 16px}
+.note{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--pri);border-radius:10px;padding:12px 16px;font-size:13px}
+.tabs{display:flex;gap:8px;margin-bottom:18px;border-bottom:1px solid var(--bd);padding-bottom:10px;flex-wrap:wrap}
+.tab{background:var(--card);border:1px solid var(--bd);padding:8px 16px;border-radius:9px;cursor:pointer;font-weight:600;font-size:13.5px;color:var(--mut)}
+.tab:hover{border-color:var(--pri);color:var(--tx)}
+.tab.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.preview-no{background:var(--bg);border:1px dashed var(--pri);border-radius:8px;padding:9px 12px;font-family:monospace;font-size:13.5px;font-weight:700;color:var(--pri);margin-top:4px}
+.badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:600;background:var(--bg);border:1px solid var(--bd)}
 @media(max-width:800px){
  #app{grid-template-columns:1fr}
  aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:10px}
  aside .brand{padding:4px 8px}.me{margin:0 0 0 auto;border:0;padding:0;display:flex;gap:10px;align-items:center}
- main{padding:18px 14px}.grid{grid-template-columns:1fr}
+ main{padding:18px 14px}.grid,.grid3{grid-template-columns:1fr}
 }
 #sp{display:none;position:fixed;inset:0;z-index:60;background:#fff;color:#000;overflow:auto;padding:20px 28px;font:12pt/1.5 "Times New Roman",serif}
 #sp.on{display:block}#sp .bar{display:flex;gap:8px;margin-bottom:14px;font-family:"Segoe UI",sans-serif}
@@ -81,7 +88,7 @@ dialog::backdrop{background:rgba(10,15,28,.55)}
 <script>
 // ===== KONFIGURASI: isi dari Supabase > Project Settings > API =====
 const SB_URL = "https://nzxjrvtmfulpafuabwgm.supabase.co";
-const SB_KEY = "sb_publishable_PeKzehl-gecaXoyoCG_g5w_q9t0gimc";   // kunci publishable (publik), sama dengan aplikasi roster
+const SB_KEY = "sb_publishable_PeKzehl-gecaXoyoCG_g5w_q9t0gimc";
 // ==================================================================
 
 const $ = s => document.querySelector(s);
@@ -106,7 +113,7 @@ function toast(m, bad){ const t=$("#toast"); t.textContent=m; t.className="show"
 
 // ---------- Auth ----------
 async function boot(){
-  if(!sb){ $("#root").innerHTML=`<div class="center"><div class="note"><b>Konfigurasi belum diisi.</b><br>Buka <code>index.html</code>, isi <code>SB_URL</code> dan <code>SB_KEY</code> dari Supabase (Project Settings &gt; API).</div></div>`; return; }
+  if(!sb){ $("#root").innerHTML=`<div class="center"><div class="note" style="border-left-color:var(--bad)"><b>Konfigurasi belum diisi.</b><br>Buka <code>index.html</code>, isi <code>SB_URL</code> dan <code>SB_KEY</code> dari Supabase (Project Settings &gt; API).</div></div>`; return; }
   const {data}=await sb.auth.getSession();
   data.session ? enter(data.session.user) : loginView();
   sb.auth.onAuthStateChange(ev=>{ if(ev==="SIGNED_OUT") loginView(); });
@@ -150,9 +157,9 @@ function nav(p){
 async function beranda(){
   const m=$("#main"); m.innerHTML=`<div class="head"><h2>Beranda</h2></div><div class="cards" id="st"></div>`;
   const cnt=async t=>(await sb.from(t).select("*",{count:"exact",head:true})).count ?? 0;
-  const [s,g]=await Promise.all([cnt("silima_siswa"),cnt("silima_guru")]);
-  $("#st").innerHTML=`<div class="stat"><span>Total Siswa</span><b>${s}</b></div><div class="stat"><span>Total Guru</span><b>${g}</b></div>`
-   + (s+g===0 && canEdit() ? `<div class="note full" style="grid-column:1/-1;border-left-color:var(--pri)">Data masih kosong. Buka <b>Data Siswa</b> atau <b>Data Guru</b>, lalu klik <b>Impor CSV</b> atau <b>Tambah</b>.</div>`:"");
+  const [s,g,sr]=await Promise.all([cnt("silima_siswa"),cnt("silima_guru"),cnt("silima_surat_log")]);
+  $("#st").innerHTML=`<div class="stat"><span>Total Siswa</span><b>${s}</b></div><div class="stat"><span>Total Guru</span><b>${g}</b></div><div class="stat"><span>Total Surat Terbit</span><b>${sr}</b></div>`
+   + (s+g===0 && canEdit() ? `<div class="note full" style="grid-column:1/-1">Data masih kosong. Buka <b>Data Siswa</b> atau <b>Data Guru</b>, lalu klik <b>Impor CSV</b> atau <b>Tambah</b>.</div>`:"");
 }
 
 // ---------- Halaman data (siswa & guru) ----------
@@ -160,7 +167,7 @@ async function dataPage(key){
   const c=CFG[key], m=$("#main");
   m.innerHTML=`<div class="head"><h2>${c.title}</h2></div><div class="empty">Memuat…</div>`;
   const {data,error}=await sb.from(c.table).select("*").order("nama").limit(2000);
-  if(error){ m.innerHTML=`<div class="note">Gagal memuat: ${esc(error.message)}<br>Pastikan skema database sudah dijalankan.</div>`; return; }
+  if(error){ m.innerHTML=`<div class="note" style="border-left-color:var(--bad)">Gagal memuat: ${esc(error.message)}<br>Pastikan skema database sudah dijalankan.</div>`; return; }
   cur={key,rows:data};
   const kelas=c.filter?[...new Set(data.map(r=>r[c.filter]).filter(Boolean))].sort():[];
   m.innerHTML=`<div class="head"><h2>${c.title}</h2>
@@ -237,19 +244,41 @@ async function importCsv(file){
 
 // ---------- Persuratan ----------
 const JENIS={
- surat_tugas:{n:"Surat Tugas",who:"guru*",f:[["kegiatan","Nama Kegiatan"],["penyelenggara","Penyelenggara"],["mulai","Tanggal Mulai","date"],["selesai","Tanggal Selesai","date"],["tempat","Tempat"]]},
- aktif_mengajar:{n:"Keterangan Aktif Mengajar",who:"guru",f:[["mapel","Mata Pelajaran"]]},
- aktif_belajar:{n:"Keterangan Aktif Belajar",who:"siswa",f:[]},
- rekomendasi:{n:"Rekomendasi Pindah Siswa",who:"siswa",f:[["tujuan","Sekolah Tujuan"],["alasan","Alasan Pindah"]]}
+  surat_tugas:{
+    n:"Surat Tugas",
+    who:"guru*",
+    f:[
+      ["kegiatan","Nama Kegiatan"],
+      ["penyelenggara","Penyelenggara"],
+      ["mulai","Tanggal Mulai","date"],
+      ["selesai","Tanggal Selesai","date"],
+      ["tempat","Tempat Kegiatan"]
+    ]
+  },
+  aktif_mengajar:{
+    n:"Keterangan Aktif Mengajar",
+    who:"guru",
+    f:[["mapel","Mata Pelajaran"]]
+  },
+  aktif_belajar:{
+    n:"Keterangan Aktif Belajar",
+    who:"siswa_kelas",
+    f:[["keperluan","Keperluan Surat (opsional, mis. Pengurusan PIP / Beasiswa)","opt"]]
+  },
+  rekomendasi:{
+    n:"Rekomendasi Pindah Masuk Siswa",
+    who:"siswa_masuk",
+    f:[]
+  }
 };
 const BLN=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 const ROM=["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII"];
-const tglIndo=d=>{const x=new Date(d);return `${x.getDate()} ${BLN[x.getMonth()]} ${x.getFullYear()}`};
+const tglIndo=d=>{if(!d)return"-";const x=new Date(d+"T00:00:00");return `${x.getDate()} ${BLN[x.getMonth()]} ${x.getFullYear()}`};
 const hariIni=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
-let SC={}, S={ok:0,siswa:[],guru:[],set:{kode_surat:"UPT/SMPN.STP-5/RB"},arsip:{}}, riwayat=[];
+let SC={}, S={ok:0,siswa:[],guru:[],set:{kode_surat:"UPT/SMPN.STP-5/RB"},arsip:{}}, riwayat=[], suratTab="buat";
 
-async function suratCtx(){
-  if(S.ok) return;
+async function suratCtx(force){
+  if(S.ok && !force) return;
   const [a,b,c,d,e]=await Promise.all([
     sb.from("silima_siswa").select("*").order("nama").limit(2000),
     sb.from("silima_guru").select("*").order("nama"),
@@ -260,83 +289,459 @@ async function suratCtx(){
   if(d.data) S.set=d.data;
   S.arsip=Object.fromEntries((e.data||[]).map(x=>[x.kode,x.kode_arsip])); S.ok=1;
 }
-async function suratPage(){
+
+function getNextNomorUrut(jk, tglStr){
+  const yr = new Date((tglStr||hariIni())+"T00:00:00").getFullYear();
+  // Cek nomor terakhir dari riwayat berdasarkan jenis & tahun, atau keseluruhan tahun
+  const customMap = JSON.parse(localStorage.getItem("silima_nomor_manual") || "{}");
+  const key = `${jk}_${yr}`;
+  if(customMap[key] !== undefined && customMap[key] !== null && customMap[key] !== ""){
+    return Number(customMap[key]);
+  }
+  const sameYear = riwayat.filter(r => r.jenis === jk && new Date(r.tanggal_surat+"T00:00:00").getFullYear() === yr);
+  const maxNo = sameYear.reduce((m, r) => Math.max(m, Number(r.nomor_urut)||0), 0);
+  return maxNo + 1;
+}
+
+function formatNomorLengkap(noUrut, jk, tglStr){
+  const d = new Date((tglStr||hariIni())+"T00:00:00");
+  const yr = d.getFullYear();
+  const blnRom = ROM[d.getMonth()];
+  const pad = String(Math.max(1, Number(noUrut)||1)).padStart(3,"0");
+  const arsip = S.arsip[jk] || "421.3";
+  return `${pad}/${arsip}/${S.set.kode_surat}/${blnRom}/${yr}`;
+}
+
+async function suratPage(activeTab){
+  if(activeTab) suratTab = activeTab;
   const m=$("#main"); m.innerHTML=`<div class="head"><h2>Persuratan</h2></div><div class="empty">Memuat…</div>`;
   await suratCtx();
-  const {data}=await sb.from("silima_surat_log").select("*").order("created_at",{ascending:false}).limit(100);
+  const {data}=await sb.from("silima_surat_log").select("*").order("created_at",{ascending:false}).limit(300);
   riwayat=data||[];
-  m.innerHTML=`<div class="head"><h2>Persuratan</h2></div>
-  <div class="panel" style="padding:18px;margin-bottom:18px"><div class="grid">
-   <div><label>Jenis Surat</label><select id="sj">${Object.entries(JENIS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join("")}</select></div>
-   <div><label>Tanggal Surat</label><input id="st" type="date" value="${hariIni()}"></div>
-   <div class="full" id="sw"></div></div><div class="grid" id="sx"></div>
-   <div class="err" id="se"></div><div class="row"><button class="btn" id="sbtn">Buat &amp; Pratinjau</button></div></div>
-  <div class="panel"><div class="tools"><b>Riwayat Surat</b></div><div class="tw" id="rw"></div></div>`;
-  $("#sj").onchange=suratForm; $("#sbtn").onclick=buatSurat; suratForm();
-  $("#rw").innerHTML=riwayat.length?`<table><thead><tr><th>Tanggal</th><th>Nomor</th><th>Jenis</th><th>Nama</th><th></th></tr></thead><tbody>${riwayat.map(r=>`<tr><td>${tglIndo(r.tanggal_surat)}</td><td>${esc(r.nomor_lengkap)}</td><td>${esc(JENIS[r.jenis]?.n||r.jenis)}</td><td>${esc(r.nama_utama)}</td><td class="act"><button class="btn sec sm" onclick="preview(riwayat.find(x=>x.id==='${r.id}'))">Cetak ulang</button></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Belum ada surat.</div>`;
+
+  m.innerHTML=`
+  <div class="head"><h2>Persuratan</h2></div>
+  <div class="tabs">
+    <button class="tab ${suratTab==="buat"?"on":""}" data-st="buat">✍️ Buat Surat</button>
+    <button class="tab ${suratTab==="nomor"?"on":""}" data-st="nomor">🔢 Atur Nomor Urut</button>
+    <button class="tab ${suratTab==="riwayat"?"on":""}" data-st="riwayat">🗂️ Riwayat Surat (${riwayat.length})</button>
+  </div>
+  <div id="surat-body"></div>`;
+
+  document.querySelectorAll(".tab[data-st]").forEach(b=>b.onclick=()=>suratPage(b.dataset.st));
+  if(suratTab==="buat") renderTabBuat();
+  else if(suratTab==="nomor") renderTabNomor();
+  else renderTabRiwayat();
 }
+
+// ---------- TAB 1: BUAT SURAT ----------
+function renderTabBuat(){
+  const lastTempat = localStorage.getItem("silima_last_tempat") || "";
+  $("#surat-body").innerHTML=`
+  <div class="panel" style="padding:20px">
+    <div class="grid">
+      <div>
+        <label>Jenis Surat *</label>
+        <select id="sj">${Object.entries(JENIS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join("")}</select>
+      </div>
+      <div>
+        <label>Tanggal Surat *</label>
+        <input id="st" type="date" value="${hariIni()}">
+      </div>
+      <div>
+        <label>Nomor Urut Surat (Otomatis, dapat diubah) *</label>
+        <input id="sno" type="number" min="1" placeholder="Contoh: 1">
+      </div>
+      <div>
+        <label>Pratinjau Nomor Lengkap</label>
+        <div class="preview-no" id="sprev">-</div>
+      </div>
+      <div>
+        <label>Tempat Ditandatangani *</label>
+        <input id="stmpt" type="text" placeholder="Contoh: Sarroanging / Rumbia" value="${esc(lastTempat)}">
+      </div>
+      <div>
+        <label>Status Penandatangan</label>
+        <select id="sttd_role">
+          <option value="definitif">Kepala Sekolah</option>
+          <option value="plt">Plt. Kepala Sekolah</option>
+          <option value="plh">Plh. Kepala Sekolah</option>
+        </select>
+      </div>
+      <div class="full" id="sw"></div>
+    </div>
+    <div class="grid" id="sx"></div>
+    <div class="err" id="se"></div>
+    <div class="row">
+      <button class="btn" id="sbtn">🖨️ Buat &amp; Pratinjau Surat</button>
+    </div>
+  </div>`;
+
+  const syncNomor = () => {
+    const jk = $("#sj").value, tgl = $("#st").value;
+    const nextNo = getNextNomorUrut(jk, tgl);
+    $("#sno").value = nextNo;
+    updatePreviewNo();
+  };
+  const updatePreviewNo = () => {
+    $("#sprev").textContent = formatNomorLengkap($("#sno").value, $("#sj").value, $("#st").value);
+  };
+
+  $("#sj").onchange = () => { syncNomor(); suratForm(); };
+  $("#st").onchange = syncNomor;
+  $("#sno").oninput = updatePreviewNo;
+  $("#sbtn").onclick = buatSurat;
+
+  syncNomor();
+  suratForm();
+}
+
 function suratForm(){
-  const j=JENIS[$("#sj").value];
-  $("#sw").innerHTML=j.who==="guru*"
-   ?`<label>Guru yang Ditugaskan (pilih satu atau lebih)</label><div style="max-height:170px;overflow:auto;border:1px solid var(--bd);border-radius:8px;padding:8px">${S.guru.map(g=>`<label style="display:flex;gap:8px;margin:2px 0;font-weight:400;color:var(--tx)"><input type="checkbox" style="width:auto" value="${g.id}">${esc(g.nama)}</label>`).join("")}</div>`
-   :`<label>${j.who==="guru"?"Guru":"Siswa"}</label><select id="sp1">${(j.who==="guru"?S.guru:S.siswa).map(x=>`<option value="${x.id}">${esc(x.nama)}${x.kelas?" - "+esc(x.kelas):""}</option>`).join("")}</select>`;
-  $("#sx").innerHTML=j.f.map(([k,l,t])=>`<div class="${t?"":"full"}"><label>${l}</label><input data-s="${k}" type="${t||"text"}"></div>`).join("");
+  const jk = $("#sj").value;
+  const j = JENIS[jk];
+  const kelasList = [...new Set(S.siswa.map(x=>x.kelas).filter(Boolean))].sort();
+
+  if(j.who==="guru*"){
+    $("#sw").innerHTML=`<label>Guru yang Ditugaskan (pilih satu atau lebih) *</label>
+      <div style="max-height:170px;overflow:auto;border:1px solid var(--bd);border-radius:8px;padding:8px">
+        ${S.guru.length?S.guru.map(g=>`<label style="display:flex;gap:8px;margin:3px 0;font-weight:400;color:var(--tx);cursor:pointer"><input type="checkbox" style="width:auto" value="${g.id}">${esc(g.nama)}${g.nip?" ("+esc(g.nip)+")":""}</label>`).join(""):"<span style='color:var(--mut)'>Belum ada data guru.</span>"}
+      </div>`;
+  } else if(j.who==="guru"){
+    $("#sw").innerHTML=`<label>Pilih Guru *</label>
+      <select id="sp1">${S.guru.map(x=>`<option value="${x.id}">${esc(x.nama)}${x.nip?" - NIP. "+esc(x.nip):""}</option>`).join("")}</select>`;
+  } else if(j.who==="siswa_kelas"){
+    $("#sw").innerHTML=`
+      <div class="grid" style="background:var(--bg);padding:12px;border-radius:10px;border:1px solid var(--bd);margin-top:10px">
+        <div>
+          <label style="margin-top:0">1. Pilih Kelas Siswa</label>
+          <select id="skelas">
+            <option value="">-- Semua Kelas (${S.siswa.length} siswa) --</option>
+            ${kelasList.map(k=>`<option value="${esc(k)}">Kelas ${esc(k)}</option>`).join("")}
+          </select>
+        </div>
+        <div>
+          <label style="margin-top:0">2. Pilih Nama Siswa *</label>
+          <select id="sp1"></select>
+        </div>
+      </div>`;
+    const renderSiswaByKelas = () => {
+      const k = $("#skelas").value;
+      const list = k ? S.siswa.filter(s=>s.kelas===k) : S.siswa;
+      $("#sp1").innerHTML = list.length
+        ? list.map(x=>`<option value="${x.id}">${esc(x.nama)}${x.nisn?" (NISN: "+esc(x.nisn)+")":""}${!k&&x.kelas?" - "+esc(x.kelas):""}</option>`).join("")
+        : `<option value="">Tidak ada siswa di kelas ini</option>`;
+    };
+    $("#skelas").onchange = renderSiswaByKelas;
+    renderSiswaByKelas();
+  } else if(j.who==="siswa_masuk"){
+    // Surat Rekomendasi Pindah Masuk ke UPT SMPN Satap 5 Rumbia
+    $("#sw").innerHTML=`
+      <div style="background:var(--bg);padding:14px;border-radius:10px;border:1px solid var(--bd);margin-top:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+          <b style="font-size:13.5px">Data Calon Siswa Pindah Masuk</b>
+          ${S.siswa.length?`<div style="display:flex;gap:6px;align-items:center">
+            <select id="sp_ambil_kelas" style="padding:4px 8px;font-size:12px;width:auto">
+              <option value="">Semua Kelas</option>
+              ${kelasList.map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join("")}
+            </select>
+            <select id="sp_ambil" style="padding:4px 8px;font-size:12px;max-width:210px">
+              <option value="">-- Isi otomatis dari Data Siswa --</option>
+            </select>
+          </div>`:""}
+        </div>
+        <div class="grid">
+          <div><label>Nama Lengkap Siswa *</label><input id="sm_nama" placeholder="Nama lengkap calon siswa"></div>
+          <div><label>NISN</label><input id="sm_nisn" placeholder="10 digit NISN"></div>
+          <div><label>Tempat Lahir *</label><input id="sm_tmplahir" placeholder="Kabupaten / Kota lahir"></div>
+          <div><label>Tanggal Lahir *</label><input id="sm_tgllahir" type="date"></div>
+          <div><label>Jenis Kelamin *</label><select id="sm_jk"><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div>
+          <div><label>Diterima di Kelas *</label>
+            <select id="sm_kelas">
+              <option value="VII">Kelas VII</option>
+              <option value="VIII">Kelas VIII</option>
+              <option value="IX">Kelas IX</option>
+              ${kelasList.filter(k=>!["VII","VIII","IX"].includes(k)).map(k=>`<option value="${esc(k)}">Kelas ${esc(k)}</option>`).join("")}
+            </select>
+          </div>
+          <div><label>Sekolah Asal *</label><input id="sm_asal" placeholder="Nama SMP/MTs asal"></div>
+          <div><label>Nama Orang Tua / Wali *</label><input id="sm_ortu" placeholder="Nama Ayah / Ibu / Wali"></div>
+          <div class="full"><label>Alasan Pindah *</label><input id="sm_alasan" placeholder="Contoh: Mengikuti kepindahan tugas orang tua / domisili"></div>
+        </div>
+      </div>`;
+
+    if(S.siswa.length){
+      const fillDropdown = () => {
+        const kf = $("#sp_ambil_kelas").value;
+        const list = kf ? S.siswa.filter(s=>s.kelas===kf) : S.siswa;
+        $("#sp_ambil").innerHTML = `<option value="">-- Isi otomatis dari Data Siswa --</option>` +
+          list.map(s=>`<option value="${s.id}">${esc(s.nama)} (${esc(s.kelas||"-")})</option>`).join("");
+      };
+      $("#sp_ambil_kelas").onchange = fillDropdown;
+      $("#sp_ambil").onchange = () => {
+        const s = S.siswa.find(x=>x.id===$("#sp_ambil").value);
+        if(!s) return;
+        $("#sm_nama").value = s.nama || "";
+        $("#sm_nisn").value = s.nisn || "";
+        $("#sm_tmplahir").value = s.tempat_lahir || "";
+        $("#sm_tgllahir").value = s.tanggal_lahir || "";
+        $("#sm_jk").value = s.jk === "P" ? "Perempuan" : "Laki-laki";
+        if(s.kelas) $("#sm_kelas").value = s.kelas;
+        $("#sm_asal").value = s.sekolah_asal || "";
+        $("#sm_ortu").value = s.nama_ibu || "";
+      };
+      fillDropdown();
+    }
+  }
+
+  $("#sx").innerHTML=j.f.map(([k,l,t])=>`<div class="${t==="date"?"":"full"}"><label>${l}${t==="opt"?"":" *"}</label><input data-s="${k}" type="${t==="date"?"date":"text"}"></div>`).join("");
 }
+
 async function buatSurat(){
-  const jk=$("#sj").value, j=JENIS[jk], tgl=$("#st").value, E=$("#se"); E.textContent="";
+  const jk=$("#sj").value, j=JENIS[jk], tgl=$("#st").value, noUrut=Number($("#sno").value), tmpt=$("#stmpt").value.trim(), E=$("#se");
+  E.textContent="";
   if(!tgl){E.textContent="Isi tanggal surat.";return;}
-  const d={tgl}; document.querySelectorAll("[data-s]").forEach(i=>d[i.dataset.s]=i.value.trim());
-  if(j.f.some(([k])=>!d[k])){E.textContent="Lengkapi semua isian.";return;}
+  if(!noUrut || noUrut<1){E.textContent="Nomor urut surat harus minimal 1.";return;}
+  if(!tmpt){E.textContent="Isi tempat ditandatangani (mis. Sarroanging / Rumbia).";return;}
+
+  const d={tgl, tmpt, ttd_role:$("#sttd_role").value};
+  document.querySelectorAll("[data-s]").forEach(i=>d[i.dataset.s]=i.value.trim());
+  if(j.f.some(([k,,t])=>t!=="opt" && !d[k])){E.textContent="Lengkapi semua isian wajib.";return;}
+
   let nama;
   if(j.who==="guru*"){
     d.orang=[...document.querySelectorAll("#sw input:checked")].map(c=>S.guru.find(g=>g.id===c.value));
     if(!d.orang.length){E.textContent="Pilih minimal satu guru.";return;}
     nama=d.orang.map(o=>o.nama).join(", ");
-  } else { d.orang=(j.who==="guru"?S.guru:S.siswa).find(x=>x.id===$("#sp1").value); nama=d.orang.nama; }
+  } else if(j.who==="siswa_masuk"){
+    const orang = {
+      nama: $("#sm_nama").value.trim(),
+      nisn: $("#sm_nisn").value.trim(),
+      tempat_lahir: $("#sm_tmplahir").value.trim(),
+      tanggal_lahir: $("#sm_tgllahir").value,
+      jk: $("#sm_jk").value,
+      kelas: $("#sm_kelas").value,
+      sekolah_asal: $("#sm_asal").value.trim(),
+      nama_ortu: $("#sm_ortu").value.trim(),
+      alasan: $("#sm_alasan").value.trim()
+    };
+    if(!orang.nama || !orang.tempat_lahir || !orang.tanggal_lahir || !orang.sekolah_asal || !orang.nama_ortu || !orang.alasan){
+      E.textContent="Lengkapi semua data wajib calon siswa pindah masuk."; return;
+    }
+    d.orang = orang;
+    nama = orang.nama;
+  } else {
+    const src = j.who==="guru" ? S.guru : S.siswa;
+    d.orang = src.find(x=>x.id===$("#sp1")?.value);
+    if(!d.orang){E.textContent="Pilih nama terlebih dahulu.";return;}
+    nama = d.orang.nama;
+  }
+
+  localStorage.setItem("silima_last_tempat", tmpt);
+  const yr = new Date(tgl+"T00:00:00").getFullYear();
+  const nomor = formatNomorLengkap(noUrut, jk, tgl);
+
   $("#sbtn").disabled=true;
-  const yr=new Date(tgl).getFullYear();
-  const {data:no,error}=await sb.rpc("silima_ambil_nomor_surat",{p_jenis:jk,p_tahun:yr});
-  if(error){$("#sbtn").disabled=false;E.textContent=error.message;return;}
-  const nomor=`${String(no).padStart(3,"0")}/${S.arsip[jk]}/${S.set.kode_surat}/${ROM[new Date(tgl).getMonth()]}/${yr}`;
-  const {error:e2}=await sb.from("silima_surat_log").insert({jenis:jk,nomor_urut:no,nomor_lengkap:nomor,tanggal_surat:tgl,nama_utama:nama,detail:d});
+  const {error:e2}=await sb.from("silima_surat_log").insert({
+    jenis:jk,
+    nomor_urut:noUrut,
+    nomor_lengkap:nomor,
+    tanggal_surat:tgl,
+    nama_utama:nama,
+    detail:d
+  });
   $("#sbtn").disabled=false;
   if(e2){E.textContent=e2.message;return;}
-  toast("Surat tersimpan: "+nomor); preview({jenis:jk,nomor_lengkap:nomor,detail:d}); suratPage();
+
+  // Jika ada pengaturan nomor manual di localStorage untuk jenis & tahun ini, naikkan otomatis +1
+  const customMap = JSON.parse(localStorage.getItem("silima_nomor_manual") || "{}");
+  const key = `${jk}_${yr}`;
+  if(customMap[key] !== undefined && customMap[key] !== ""){
+    customMap[key] = noUrut + 1;
+    localStorage.setItem("silima_nomor_manual", JSON.stringify(customMap));
+  }
+
+  toast("Surat tersimpan: "+nomor);
+  preview({jenis:jk,nomor_lengkap:nomor,detail:d});
+  suratPage("buat");
 }
+
+// ---------- TAB 2: ATUR NOMOR URUT ----------
+function renderTabNomor(){
+  const yrNow = new Date().getFullYear();
+  const customMap = JSON.parse(localStorage.getItem("silima_nomor_manual") || "{}");
+
+  $("#surat-body").innerHTML=`
+  <div class="panel" style="padding:20px">
+    <div class="note" style="margin-bottom:16px">
+      <b>Pengaturan Nomor Urut Surat (${yrNow})</b><br>
+      Gunakan menu ini jika nomor surat di aplikasi perlu menyesuaikan dengan buku agenda surat manual/fisik di sekolah (misalnya melompati nomor tertentu). Cukup isi <b>angka urut berikutnya</b>; kode arsip, kode sekolah, bulan Romawi, dan tahun akan disusun otomatis.
+    </div>
+    <div class="tw">
+      <table>
+        <thead>
+          <tr>
+            <th>Jenis Surat</th>
+            <th>Kode Arsip</th>
+            <th>Nomor Terakhir di Sistem</th>
+            <th style="width:180px">Nomor Urut Berikutnya</th>
+            <th>Contoh Format Lengkap</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${Object.entries(JENIS).map(([jk, v])=>{
+            const sameYear = riwayat.filter(r => r.jenis === jk && new Date(r.tanggal_surat+"T00:00:00").getFullYear() === yrNow);
+            const maxDb = sameYear.reduce((m, r) => Math.max(m, Number(r.nomor_urut)||0), 0);
+            const nextVal = getNextNomorUrut(jk, hariIni());
+            return `<tr>
+              <td><b>${esc(v.n)}</b></td>
+              <td><span class="badge">${esc(S.arsip[jk]||"421.3")}</span></td>
+              <td>${maxDb ? String(maxDb).padStart(3,"0") : "<span style='color:var(--mut)'>Belum ada</span>"}</td>
+              <td><input type="number" min="1" class="no-cfg" data-jk="${jk}" value="${nextVal}"></td>
+              <td><code id="ex_${jk}" style="color:var(--pri);font-weight:600">${formatNomorLengkap(nextVal, jk, hariIni())}</code></td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>
+    <div class="row">
+      <button class="btn sec" id="btnResetNo">Reset Ikuti Riwayat Database</button>
+      <button class="btn" id="btnSaveNo">💾 Simpan Pengaturan Nomor</button>
+    </div>
+  </div>`;
+
+  document.querySelectorAll(".no-cfg").forEach(inp=>{
+    inp.oninput = () => {
+      const jk = inp.dataset.jk;
+      $("#ex_"+jk).textContent = formatNomorLengkap(inp.value, jk, hariIni());
+    };
+  });
+
+  $("#btnSaveNo").onclick = () => {
+    const map = JSON.parse(localStorage.getItem("silima_nomor_manual") || "{}");
+    document.querySelectorAll(".no-cfg").forEach(inp=>{
+      const val = Number(inp.value);
+      if(val >= 1) map[`${inp.dataset.jk}_${yrNow}`] = val;
+    });
+    localStorage.setItem("silima_nomor_manual", JSON.stringify(map));
+    toast("Nomor urut berikutnya berhasil disimpan");
+  };
+
+  $("#btnResetNo").onclick = () => {
+    localStorage.removeItem("silima_nomor_manual");
+    toast("Nomor urut dikembalikan mengikuti riwayat database");
+    renderTabNomor();
+  };
+}
+
+// ---------- TAB 3: RIWAYAT SURAT ----------
+function renderTabRiwayat(){
+  $("#surat-body").innerHTML=`
+  <div class="panel">
+    <div class="tools">
+      <select id="rf_jenis">
+        <option value="">Semua Jenis Surat</option>
+        ${Object.entries(JENIS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join("")}
+      </select>
+      <input id="rf_q" placeholder="Cari nama atau nomor surat…">
+    </div>
+    <div class="tw" id="rw"></div>
+    <div class="foot" id="rw_ft"></div>
+  </div>`;
+
+  const drawRw = () => {
+    const fj = $("#rf_jenis").value;
+    const fq = ($("#rf_q").value||"").toLowerCase();
+    const list = riwayat.filter(r =>
+      (!fj || r.jenis === fj) &&
+      (!fq || (r.nama_utama||"").toLowerCase().includes(fq) || (r.nomor_lengkap||"").toLowerCase().includes(fq))
+    );
+    $("#rw").innerHTML = list.length
+      ? `<table><thead><tr><th>Tanggal</th><th>Nomor Surat</th><th>Jenis Surat</th><th>Nama / Tujuan</th><th>Tempat TTD</th><th></th></tr></thead><tbody>${
+          list.map(r=>`<tr>
+            <td>${tglIndo(r.tanggal_surat)}</td>
+            <td><b>${esc(r.nomor_lengkap)}</b></td>
+            <td><span class="badge">${esc(JENIS[r.jenis]?.n||r.jenis)}</span></td>
+            <td>${esc(r.nama_utama)}</td>
+            <td>${esc(r.detail?.tmpt || "-")}</td>
+            <td class="act">
+              <button class="btn sec sm" onclick="preview(riwayat.find(x=>x.id==='${r.id}'))">🖨️ Cetak Ulang</button>
+              ${canEdit()?`<button class="btn sec sm" style="color:var(--bad)" onclick="hapusSurat('${r.id}')">Hapus</button>`:""}
+            </td>
+          </tr>`).join("")
+        }</tbody></table>`
+      : `<div class="empty">Tidak ada riwayat surat yang cocok.</div>`;
+    $("#rw_ft").textContent = `Menampilkan ${list.length} dari ${riwayat.length} surat`;
+  };
+
+  $("#rf_jenis").onchange = drawRw;
+  $("#rf_q").oninput = drawRw;
+  drawRw();
+}
+
+async function hapusSurat(id){
+  const r = riwayat.find(x=>x.id===id);
+  if(!r || !confirm(`Hapus riwayat surat nomor "${r.nomor_lengkap}"?`)) return;
+  const {error} = await sb.from("silima_surat_log").delete().eq("id", id);
+  if(error){ toast(error.message, true); return; }
+  toast("Riwayat surat dihapus");
+  suratPage("riwayat");
+}
+
+// ---------- PRATINJAU & CETAK SURAT ----------
 function preview(r){
-  const d=r.detail, jk=r.jenis, o=d.orang, sk=esc(SC.schoolName||"UPT SMP NEGERI SATAP 5 RUMBIA"), kep=SC.principalName||"", nip=SC.principalNip||"", ta=(SC.academicYear||"").split(" - ")[0];
-  const row=(a,b)=>`<tr><td style="width:140px">${a}</td><td>:</td><td>${esc(b||"-")}</td></tr>`, tb=x=>`<table>${x}</table>`;
+  const d=r.detail, jk=r.jenis, o=d.orang;
+  const sk=esc(SC.schoolName||"UPT SMP NEGERI SATAP 5 RUMBIA");
+  const kep=SC.principalName||"";
+  const nip=SC.principalNip||"";
+  const ta=(SC.academicYear||"").split(" - ")[0];
+  const tempatTtd = esc(d.tmpt || "Sarroanging");
+  const prefixTtd = d.ttd_role==="plt" ? "Plt. Kepala " : d.ttd_role==="plh" ? "Plh. Kepala " : "Kepala ";
+
+  const row=(a,b)=>`<tr><td style="width:155px">${a}</td><td>:</td><td>${esc(b||"-")}</td></tr>`, tb=x=>`<table>${x}</table>`;
   const lahir=x=>[x.tempat_lahir,x.tanggal_lahir?tglIndo(x.tanggal_lahir):""].filter(Boolean).join(", ");
-  const kepala=`<p>Yang bertanda tangan di bawah ini:</p>`+tb(row("Nama",kep)+row("NIP",nip)+row("Jabatan","Kepala "+(SC.schoolName||"Sekolah")))+`<p>menerangkan bahwa:</p>`;
-  const tutup=`<p>Demikian surat keterangan ini dibuat untuk dipergunakan sebagaimana mestinya.</p>`;
+  const kepala=`<p>Yang bertanda tangan di bawah ini:</p>`+tb(row("Nama",kep)+row("NIP",nip)+row("Jabatan",prefixTtd+(SC.schoolName||"UPT SMP Negeri Satap 5 Rumbia")))+`<p>dengan ini menerangkan bahwa:</p>`;
+  const tutup=`<p>Demikian surat keterangan ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.</p>`;
+
   let judul,isi;
   if(jk==="surat_tugas"){
     judul="SURAT TUGAS";
-    isi=`<p>Kepala ${sk} menugaskan kepada:</p>`+o.map(g=>tb(row("Nama",g.nama)+row("NIP",g.nip)+row("Pangkat/Gol.",g.pangkat_golongan)+row("Jabatan",g.tugas_tambahan||g.jabatan))).join("<br>")
-     +`<p>Untuk mengikuti kegiatan <b>${esc(d.kegiatan)}</b> yang diselenggarakan oleh ${esc(d.penyelenggara)}, pada:</p>`+tb(row("Hari/Tanggal",d.mulai===d.selesai?tglIndo(d.mulai):tglIndo(d.mulai)+" s.d. "+tglIndo(d.selesai))+row("Tempat",d.tempat))
+    isi=`<p>${prefixTtd}${sk} menugaskan kepada:</p>`+o.map(g=>tb(row("Nama",g.nama)+row("NIP",g.nip)+row("Pangkat/Gol.",g.pangkat_golongan)+row("Jabatan",g.tugas_tambahan||g.jabatan))).join("<br>")
+     +`<p>Untuk mengikuti kegiatan <b>${esc(d.kegiatan)}</b> yang diselenggarakan oleh ${esc(d.penyelenggara)}, yang dilaksanakan pada:</p>`
+     +tb(row("Hari/Tanggal",d.mulai===d.selesai?tglIndo(d.mulai):tglIndo(d.mulai)+" s.d. "+tglIndo(d.selesai))+row("Tempat",d.tempat))
      +`<p>Demikian surat tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab.</p>`;
   } else if(jk==="aktif_mengajar"){
     judul="SURAT KETERANGAN AKTIF MENGAJAR";
     isi=kepala+tb(row("Nama",o.nama)+row("NIP",o.nip)+row("Pangkat/Gol.",o.pangkat_golongan)+row("Jabatan","Guru "+d.mapel))
-     +`<p>adalah benar guru yang aktif mengajar mata pelajaran ${esc(d.mapel)} di ${sk} pada Tahun Pelajaran ${esc(ta)}.</p>`+tutup;
+     +`<p>adalah benar guru yang aktif melaksanakan tugas mengajar mata pelajaran <b>${esc(d.mapel)}</b> di ${sk} pada Tahun Pelajaran ${esc(ta)}.</p>`+tutup;
   } else if(jk==="aktif_belajar"){
     judul="SURAT KETERANGAN AKTIF BELAJAR";
     isi=kepala+tb(row("Nama",o.nama)+row("NISN",o.nisn)+row("NIPD",o.nipd)+row("Tempat/Tgl. Lahir",lahir(o))+row("Kelas",o.kelas))
-     +`<p>adalah benar peserta didik ${sk} dan masih aktif mengikuti kegiatan belajar pada Tahun Pelajaran ${esc(ta)}.</p>`+tutup;
+     +`<p>adalah benar peserta didik yang terdaftar dan masih aktif mengikuti proses pembelajaran di ${sk} pada Tahun Pelajaran ${esc(ta)}${d.keperluan?` untuk keperluan <b>${esc(d.keperluan)}</b>`:""}.</p>`+tutup;
   } else {
-    judul="SURAT REKOMENDASI PINDAH";
-    isi=kepala+tb(row("Nama",o.nama)+row("NISN",o.nisn)+row("Tempat/Tgl. Lahir",lahir(o))+row("Kelas",o.kelas)+row("Nama Ibu",o.nama_ibu))
-     +`<p>adalah benar peserta didik ${sk} yang bermaksud pindah ke <b>${esc(d.tujuan)}</b> dengan alasan ${esc(d.alasan)}. Kami tidak berkeberatan dan merekomendasikan yang bersangkutan untuk diterima di sekolah tujuan.</p>`+tutup;
+    // Rekomendasi Pindah Masuk
+    judul="SURAT REKOMENDASI PINDAH MASUK";
+    isi=kepala
+     +tb(
+       row("Nama Siswa",o.nama)+
+       row("NISN",o.nisn)+
+       row("Tempat/Tgl. Lahir",lahir(o))+
+       row("Jenis Kelamin",o.jk)+
+       row("Sekolah Asal",o.sekolah_asal)+
+       row("Diterima di Kelas",o.kelas)+
+       row("Nama Orang Tua/Wali",o.nama_ortu)
+     )
+     +`<p>pada prinsipnya <b>dapat diterima / direkomendasikan pindah masuk</b> sebagai peserta didik pada ${sk} Tahun Pelajaran ${esc(ta)} di Kelas ${esc(o.kelas)} dengan alasan ${esc(o.alasan)}, sepanjang memenuhi ketentuan administrasi perpindahan peserta didik yang berlaku.</p>`
+     +`<p>Demikian surat rekomendasi ini diberikan untuk dipergunakan sebagai kelengkapan administrasi pindah sekolah.</p>`;
   }
+
   const img=s=>s?`<img src="${s}" style="height:72px">`:`<span style="width:72px"></span>`;
   const el=document.getElementById("sp");
   el.innerHTML=`<div class="bar"><button class="btn" onclick="window.print()">🖨 Cetak / Simpan PDF</button><button class="btn sec" onclick="document.getElementById('sp').classList.remove('on')">Tutup</button></div>
   <div class="kop">${img(SC.govLogo)}<div><b>${esc(SC.govHeader||"")}</b><br><b>${esc(SC.deptHeader||"")}</b><br><b style="font-size:16pt">${sk}</b><br><i style="font-size:9pt">${esc(SC.schoolAddress||"")}</i></div>${img(SC.schoolLogo)}</div>
   <h3 class="jd">${judul}</h3><div class="no">Nomor: ${esc(r.nomor_lengkap)}</div>${isi}
-  <div class="ttd">Sarroanging, ${tglIndo(d.tgl)}<br>Kepala ${sk}<br><br><br><br><b><u>${esc(kep)}</u></b>${nip?`<br>NIP. ${esc(nip)}`:""}</div>`;
+  <div class="ttd">${tempatTtd}, ${tglIndo(d.tgl)}<br>${prefixTtd}${sk}<br><br><br><br><b><u>${esc(kep)}</u></b>${nip?`<br>NIP. ${esc(nip)}`:""}</div>`;
   el.classList.add("on");
 }
-
 
 boot();
 </script>
