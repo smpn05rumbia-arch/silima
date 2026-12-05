@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SILIMA - UPT SMPN Satap 5 Rumbia</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#f3f5f9;--card:#fff;--tx:#1b2333;--mut:#667085;--bd:#e4e7ee;--pri:#2457d6;--pri2:#1b44ab;--ok:#168a4a;--bad:#d1342b;--side:#0f1b3d;--sidetx:#c9d3ee}
+@media(prefers-color-scheme:dark){:root{--bg:#0e121c;--card:#171d2b;--tx:#e8ecf6;--mut:#8f9ab3;--bd:#26304a;--pri:#5b8bff;--pri2:#7aa0ff;--side:#0a0f1c}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 "Segoe UI",system-ui,Arial,sans-serif;background:var(--bg);color:var(--tx)}
+button,input,select{font:inherit;color:inherit}
+.btn{background:var(--pri);color:#fff;border:0;padding:9px 16px;border-radius:8px;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--pri2)}.btn:disabled{opacity:.6;cursor:wait}
+.btn.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}.btn.sec:hover{background:var(--bd)}
+.btn.bad{background:var(--bad)}.btn.sm{padding:5px 10px;font-size:12.5px}
+input,select{width:100%;padding:9px 11px;border:1px solid var(--bd);border-radius:8px;background:var(--card)}
+input:focus,select:focus{outline:2px solid var(--pri);outline-offset:-1px}
+label{display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:12px 0 4px}
+.center{min-height:100vh;display:grid;place-items:center;padding:20px}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:32px 28px;width:100%;max-width:400px;box-shadow:0 8px 30px rgba(15,27,61,.08)}
+.logo{width:56px;height:56px;border-radius:14px;background:var(--pri);color:#fff;display:grid;place-items:center;font-size:24px;font-weight:800;margin:0 auto 10px}
+h1{font-size:22px;margin:0;text-align:center}.sub{color:var(--mut);text-align:center;font-size:13px;margin:2px 0 18px}
+.err{color:var(--bad);font-size:13px;margin-top:10px;min-height:18px}
+#app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+aside{background:var(--side);color:var(--sidetx);padding:20px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+aside .brand{display:flex;gap:10px;align-items:center;padding:4px 8px 18px;color:#fff;font-weight:800;font-size:18px}
+aside .brand .logo{width:36px;height:36px;margin:0;font-size:17px;border-radius:10px}
+aside small{display:block;font-weight:400;font-size:11px;color:var(--sidetx);opacity:.8}
+.nav{background:none;border:0;text-align:left;color:inherit;padding:10px 12px;border-radius:8px;cursor:pointer;display:flex;gap:10px;align-items:center}
+.nav:hover{background:rgba(255,255,255,.08)}.nav.on{background:var(--pri);color:#fff}
+.nav[disabled]{opacity:.45;cursor:default}.nav[disabled]:hover{background:none}
+.nav i{font-style:normal;font-size:11px;margin-left:auto;background:rgba(255,255,255,.15);padding:1px 7px;border-radius:9px}
+.me{margin-top:auto;padding:12px 8px 0;border-top:1px solid rgba(255,255,255,.12);font-size:12.5px}
+.me b{display:block;color:#fff;font-size:13.5px}
+main{padding:26px 30px;min-width:0}
+.head{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.head h2{margin:0;font-size:21px;margin-right:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:18px}
+.stat span{color:var(--mut);font-size:13px}.stat b{display:block;font-size:34px;line-height:1.2}
+.panel{background:var(--card);border:1px solid var(--bd);border-radius:14px;overflow:hidden}
+.tools{display:flex;gap:10px;padding:12px;flex-wrap:wrap;border-bottom:1px solid var(--bd)}
+.tools input{max-width:280px}.tools select{max-width:170px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--bd)}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);background:var(--bg)}
+tr:last-child td{border-bottom:0}td.act{text-align:right;display:flex;gap:6px;justify-content:flex-end}
+.empty{padding:40px;text-align:center;color:var(--mut)}
+.foot{padding:10px 14px;color:var(--mut);font-size:12.5px;border-top:1px solid var(--bd)}
+dialog{border:1px solid var(--bd);border-radius:16px;background:var(--card);color:var(--tx);padding:24px;width:min(560px,94vw);max-height:90vh}
+dialog::backdrop{background:rgba(10,15,28,.55)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.grid .full{grid-column:1/-1}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+#toast{position:fixed;bottom:22px;right:22px;background:var(--ok);color:#fff;padding:11px 18px;border-radius:10px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:99;max-width:80vw}
+#toast.show{opacity:1}#toast.bad{background:var(--bad)}
+.note{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--bad);border-radius:10px;padding:14px 16px}
+@media(max-width:800px){
+ #app{grid-template-columns:1fr}
+ aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:10px}
+ aside .brand{padding:4px 8px}.me{margin:0 0 0 auto;border:0;padding:0;display:flex;gap:10px;align-items:center}
+ main{padding:18px 14px}.grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+
+<script>
+// ===== KONFIGURASI: isi dari Supabase > Project Settings > API =====
+const SB_URL = "https://nzxjrvtmfulpafuabwgm.supabase.co";
+const SB_KEY = "sb_publishable_PeKzehl-gecaXoyoCG_g5w_q9t0gimc";   // kunci publishable (publik), sama dengan aplikasi roster
+// ==================================================================
+
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sb = SB_URL ? supabase.createClient(SB_URL, SB_KEY) : null;
+let me = {nama:"", role:"guru", email:""}, cur = null;
+const canEdit = () => ["admin","tu"].includes(me.role);
+
+const CFG = {
+  siswa: { table:"silima_siswa", title:"Data Siswa", conflict:"nisn", filter:"kelas", req:["nama","kelas"],
+    f:[["nama","Nama"],["nisn","NISN"],["nipd","NIPD"],["jk","JK","sel",["L","P"]],["kelas","Kelas"],
+       ["tempat_lahir","Tempat Lahir"],["tanggal_lahir","Tanggal Lahir","date"],["nama_ibu","Nama Ibu"],["sekolah_asal","Sekolah Asal"]],
+    show:["nama","nisn","jk","kelas","tanggal_lahir","nama_ibu"] },
+  guru: { table:"silima_guru", title:"Data Guru", conflict:"nip", req:["nama"],
+    f:[["nama","Nama"],["nip","NIP"],["nuptk","NUPTK"],["jk","JK","sel",["L","P"]],["status_kepegawaian","Status Kepegawaian"],
+       ["pangkat_golongan","Pangkat/Golongan"],["jabatan","Jabatan"],["tugas_tambahan","Tugas Tambahan"],
+       ["tempat_lahir","Tempat Lahir"],["tanggal_lahir","Tanggal Lahir","date"]],
+    show:["nama","nip","jk","status_kepegawaian","pangkat_golongan","tugas_tambahan"] }
+};
+
+function toast(m, bad){ const t=$("#toast"); t.textContent=m; t.className="show"+(bad?" bad":""); clearTimeout(t._t); t._t=setTimeout(()=>t.className="",3200); }
+
+// ---------- Auth ----------
+async function boot(){
+  if(!sb){ $("#root").innerHTML=`<div class="center"><div class="note"><b>Konfigurasi belum diisi.</b><br>Buka <code>index.html</code>, isi <code>SB_URL</code> dan <code>SB_KEY</code> dari Supabase (Project Settings &gt; API).</div></div>`; return; }
+  const {data}=await sb.auth.getSession();
+  data.session ? enter(data.session.user) : loginView();
+  sb.auth.onAuthStateChange(ev=>{ if(ev==="SIGNED_OUT") loginView(); });
+}
+function loginView(){
+  $("#root").innerHTML=`<div class="center"><div class="box"><div class="logo">S</div><h1>SILIMA</h1><p class="sub">UPT SMP Negeri Satap 5 Rumbia</p>
+  <label>Email</label><input id="em" type="email" autocomplete="username">
+  <label>Password</label><input id="pw" type="password" autocomplete="current-password">
+  <div class="err" id="le"></div><button class="btn" style="width:100%;margin-top:6px" id="lb">Masuk</button></div></div>`;
+  const go=async()=>{ const b=$("#lb"); b.disabled=true; $("#le").textContent="";
+    const {data,error}=await sb.auth.signInWithPassword({email:$("#em").value.trim(),password:$("#pw").value});
+    b.disabled=false; if(error){ $("#le").textContent="Email atau password salah."; return; } enter(data.user); };
+  $("#lb").onclick=go; $("#pw").onkeydown=e=>{ if(e.key==="Enter") go(); };
+}
+async function enter(user){
+  const {data}=await sb.from("silima_profiles").select("nama,role").eq("id",user.id).maybeSingle();
+  me={nama:data?.nama||user.email, role:data?.role||"guru", email:user.email};
+  shell(); nav("beranda");
+}
+
+// ---------- Kerangka ----------
+function shell(){
+  $("#root").innerHTML=`<div id="app"><aside>
+   <div class="brand"><div class="logo">S</div><div>SILIMA<small>SMPN Satap 5 Rumbia</small></div></div>
+   <button class="nav" data-p="beranda">🏠 Beranda</button>
+   <button class="nav" data-p="siswa">🎓 Data Siswa</button>
+   <button class="nav" data-p="guru">👤 Data Guru</button>
+   <button class="nav" disabled>✉️ Persuratan <i>segera</i></button>
+   <button class="nav" disabled>📋 Presensi <i>segera</i></button>
+   <div class="me"><div><b>${esc(me.nama)}</b>${esc(me.role.toUpperCase())}</div><button class="btn sec sm" id="lo" style="margin-top:8px;color:#fff;border-color:rgba(255,255,255,.3)">Keluar</button></div>
+  </aside><main id="main"></main></div>`;
+  document.querySelectorAll(".nav[data-p]").forEach(b=>b.onclick=()=>nav(b.dataset.p));
+  $("#lo").onclick=()=>sb.auth.signOut();
+}
+function nav(p){
+  document.querySelectorAll(".nav[data-p]").forEach(b=>b.classList.toggle("on",b.dataset.p===p));
+  p==="beranda" ? beranda() : dataPage(p);
+}
+
+// ---------- Beranda ----------
+async function beranda(){
+  const m=$("#main"); m.innerHTML=`<div class="head"><h2>Beranda</h2></div><div class="cards" id="st"></div>`;
+  const cnt=async t=>(await sb.from(t).select("*",{count:"exact",head:true})).count ?? 0;
+  const [s,g]=await Promise.all([cnt("silima_siswa"),cnt("silima_guru")]);
+  $("#st").innerHTML=`<div class="stat"><span>Total Siswa</span><b>${s}</b></div><div class="stat"><span>Total Guru</span><b>${g}</b></div>`
+   + (s+g===0 && canEdit() ? `<div class="note full" style="grid-column:1/-1;border-left-color:var(--pri)">Data masih kosong. Buka <b>Data Siswa</b> atau <b>Data Guru</b>, lalu klik <b>Impor CSV</b> atau <b>Tambah</b>.</div>`:"");
+}
+
+// ---------- Halaman data (siswa & guru) ----------
+async function dataPage(key){
+  const c=CFG[key], m=$("#main");
+  m.innerHTML=`<div class="head"><h2>${c.title}</h2></div><div class="empty">Memuat…</div>`;
+  const {data,error}=await sb.from(c.table).select("*").order("nama").limit(2000);
+  if(error){ m.innerHTML=`<div class="note">Gagal memuat: ${esc(error.message)}<br>Pastikan skema database sudah dijalankan.</div>`; return; }
+  cur={key,rows:data};
+  const kelas=c.filter?[...new Set(data.map(r=>r[c.filter]).filter(Boolean))].sort():[];
+  m.innerHTML=`<div class="head"><h2>${c.title}</h2>
+    ${canEdit()?`<label class="btn sec" style="margin:0;color:var(--tx);font-size:14px">⬆ Impor CSV<input type="file" id="imp" accept=".csv" hidden></label><button class="btn" id="add">+ Tambah</button>`:""}</div>
+   <div class="panel"><div class="tools"><input id="q" placeholder="Cari nama / nomor…">
+    ${kelas.length?`<select id="kf"><option value="">Semua ${c.filter}</option>${kelas.map(k=>`<option>${esc(k)}</option>`).join("")}</select>`:""}</div>
+    <div class="tw" id="tb"></div><div class="foot" id="ft"></div></div>`;
+  $("#q").oninput=draw; if($("#kf")) $("#kf").onchange=draw;
+  if(canEdit()){ $("#add").onclick=()=>form(); $("#imp").onchange=e=>importCsv(e.target.files[0]); }
+  draw();
+}
+function draw(){
+  const c=CFG[cur.key], q=($("#q").value||"").toLowerCase(), kf=$("#kf")?.value||"";
+  const rows=cur.rows.filter(r=>(!kf||r[c.filter]===kf)&&(!q||Object.values(r).some(v=>String(v??"").toLowerCase().includes(q))));
+  const lab=Object.fromEntries(c.f.map(x=>[x[0],x[1]]));
+  $("#tb").innerHTML=rows.length?`<table><thead><tr>${c.show.map(k=>`<th>${lab[k]}</th>`).join("")}${canEdit()?"<th></th>":""}</tr></thead><tbody>${
+    rows.map(r=>`<tr>${c.show.map(k=>`<td>${esc(r[k])}</td>`).join("")}${canEdit()?`<td class="act"><button class="btn sec sm" onclick="form('${r.id}')">Ubah</button><button class="btn sec sm" style="color:var(--bad)" onclick="hapus('${r.id}')">Hapus</button></td>`:""}</tr>`).join("")
+  }</tbody></table>`:`<div class="empty">Tidak ada data.</div>`;
+  $("#ft").textContent=`${rows.length} dari ${cur.rows.length} data`;
+}
+
+// ---------- Tambah / ubah / hapus ----------
+function form(id){
+  const c=CFG[cur.key], r=id?cur.rows.find(x=>x.id===id):{}, d=$("#dlg");
+  d.innerHTML=`<h2 style="margin:0 0 4px">${id?"Ubah":"Tambah"} ${c.title.replace("Data ","")}</h2><div class="grid">${
+    c.f.map(([k,l,t,o])=>`<div class="${k==="nama"?"full":""}"><label>${l}${c.req.includes(k)?" *":""}</label>${
+      t==="sel"?`<select data-k="${k}"><option value=""></option>${o.map(v=>`<option ${r[k]===v?"selected":""}>${v}</option>`).join("")}</select>`
+      :`<input data-k="${k}" type="${t||"text"}" value="${esc(r[k])}">`}</div>`).join("")}</div>
+   <div class="err" id="fe"></div><div class="row"><button class="btn sec" id="bc">Batal</button><button class="btn" id="bs">Simpan</button></div>`;
+  d.showModal(); $("#bc").onclick=()=>d.close();
+  $("#bs").onclick=async()=>{
+    const p={}; d.querySelectorAll("[data-k]").forEach(i=>p[i.dataset.k]=i.value.trim()||null);
+    if(c.req.some(k=>!p[k])){ $("#fe").textContent="Kolom bertanda * wajib diisi."; return; }
+    $("#bs").disabled=true;
+    const q=id?sb.from(c.table).update(p).eq("id",id):sb.from(c.table).insert(p);
+    const {error}=await q; $("#bs").disabled=false;
+    if(error){ $("#fe").textContent=error.message.includes("duplicate")?"Data dengan "+c.conflict.toUpperCase()+" tersebut sudah ada.":error.message; return; }
+    d.close(); toast("Data tersimpan"); dataPage(cur.key);
+  };
+}
+async function hapus(id){
+  const r=cur.rows.find(x=>x.id===id);
+  if(!confirm(`Hapus "${r.nama}"? Tindakan ini tidak dapat dibatalkan.`)) return;
+  const {error}=await sb.from(CFG[cur.key].table).delete().eq("id",id);
+  error?toast(error.message,true):(toast("Data dihapus"),dataPage(cur.key));
+}
+
+// ---------- Impor CSV ----------
+function parseCsv(t){
+  const rows=[]; let row=[],f="",q=false;
+  t=t.replace(/^\uFEFF/,"");
+  for(let i=0;i<t.length;i++){ const ch=t[i];
+    if(q){ if(ch==='"'){ if(t[i+1]==='"'){f+='"';i++;} else q=false; } else f+=ch; }
+    else if(ch==='"') q=true;
+    else if(ch===","){ row.push(f); f=""; }
+    else if(ch==="\n"||ch==="\r"){ if(ch==="\r"&&t[i+1]==="\n") i++; row.push(f); f=""; if(row.some(x=>x!=="")) rows.push(row); row=[]; }
+    else f+=ch; }
+  if(f!==""||row.length){ row.push(f); rows.push(row); }
+  return rows;
+}
+async function importCsv(file){
+  if(!file) return; const c=CFG[cur.key];
+  const t=parseCsv(await file.text()); if(t.length<2){ toast("File kosong",true); return; }
+  const head=t[0].map(h=>h.trim().toLowerCase()), keys=c.f.map(x=>x[0]);
+  const data=t.slice(1).map(r=>{ const o={}; head.forEach((h,i)=>{ if(keys.includes(h)) o[h]=(r[i]||"").trim()||null; }); return o; }).filter(o=>o.nama);
+  if(!data.length){ toast("Tidak ada kolom yang cocok. Pastikan baris pertama berisi nama kolom (nama, nisn, …).",true); return; }
+  if(!confirm(`Impor ${data.length} data ke ${c.title}? Data dengan ${c.conflict.toUpperCase()} yang sama akan diperbarui.`)) return;
+  for(let i=0;i<data.length;i+=100){
+    const {error}=await sb.from(c.table).upsert(data.slice(i,i+100),{onConflict:c.conflict});
+    if(error){ toast("Gagal impor: "+error.message,true); return; }
+  }
+  toast(`${data.length} data berhasil diimpor`); dataPage(cur.key);
+}
+
+boot();
+</script>
+</body>
+</html>
