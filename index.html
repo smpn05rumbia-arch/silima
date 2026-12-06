@@ -39,6 +39,35 @@ label{display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:12p
 .logo{width:56px;height:56px;border-radius:14px;background:var(--pri);color:#fff;display:grid;place-items:center;font-size:24px;font-weight:800;margin:0 auto 10px}
 h1{font-size:22px;margin:0;text-align:center}.sub{color:var(--mut);text-align:center;font-size:13px;margin:2px 0 18px}
 
+/* ===== Halaman masuk (landing) ===== */
+.land{min-height:100vh;display:grid;grid-template-columns:1.15fr 1fr}
+.hero{position:relative;overflow:hidden;color:#fff;padding:48px 56px;display:flex;flex-direction:column;justify-content:center;gap:26px;
+  background:radial-gradient(900px 500px at 10% -10%,#3a6bff55,transparent 60%),radial-gradient(700px 500px at 100% 110%,#19b5a655,transparent 60%),linear-gradient(160deg,#0f1b3d,#16275a)}
+.hero:before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:22px 22px;pointer-events:none}
+.hero>*{position:relative}
+.hb{display:flex;align-items:center;gap:12px;font-weight:800;font-size:22px;letter-spacing:.5px}
+.hb .logo{width:44px;height:44px;margin:0;font-size:20px;background:#fff;color:#16275a}
+.hb small{display:block;font-weight:500;font-size:12px;opacity:.75;letter-spacing:0}
+.hero h2{margin:0;font-size:34px;line-height:1.2;font-weight:800;max-width:520px}
+.hero h2 em{font-style:normal;color:#8fb0ff}
+.hero p{margin:0;max-width:520px;color:#c9d3ee;font-size:15px;line-height:1.65}
+.feat{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:560px}
+.feat div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px 16px;backdrop-filter:blur(4px)}
+.feat i{font-style:normal;font-size:20px;display:block;margin-bottom:4px}
+.feat b{display:block;font-size:14px}.feat span{font-size:12.5px;color:#b7c3e4;line-height:1.45;display:block;margin-top:2px}
+.hf{font-size:12px;color:#93a2cc}
+.lg{display:grid;place-items:center;padding:28px;background:var(--bg)}
+.lg .box{box-shadow:0 14px 40px rgba(15,27,61,.12)}
+.lg h3{margin:0;font-size:22px}.lg .sub{text-align:left;margin:4px 0 6px}
+.lg .logo{display:none}
+.hb .logo img{width:100%;height:100%;object-fit:contain;border-radius:inherit;padding:3px}
+@media(max-width:860px){
+  .land{grid-template-columns:1fr}
+  .hero{padding:28px 22px 24px;gap:16px}.hero h2{font-size:24px}.hero p{font-size:14px}
+  .feat{grid-template-columns:1fr 1fr;gap:8px}.feat div{padding:10px 12px}.feat span{display:none}
+  .hf{display:none}.lg{padding:20px 16px 32px}
+}
+
 /* ===== Kerangka aplikasi ===== */
 #app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
 aside{background:var(--side);color:var(--sidetx);padding:20px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
@@ -302,10 +331,20 @@ async function boot(){
 }
 
 function loginView(){
-  $("#root").innerHTML = `<div class="center"><div class="box"><div class="logo">S</div><h1>SILIMA</h1><p class="sub">UPT SMP Negeri Satap 5 Rumbia</p>
-  <label>Email</label><input id="em" type="email" autocomplete="username">
-  <label>Password</label><input id="pw" type="password" autocomplete="current-password">
-  <div class="err" id="le"></div><button class="btn" style="width:100%;margin-top:6px" id="lb">Masuk</button></div></div>`;
+  $("#root").innerHTML = `<div class="land">
+   <section class="hero">
+    <div class="hb"><div class="logo"><img src="logo.png" alt="" onerror="this.replaceWith('S')"></div><div>SILIMA<small>UPT SMP Negeri Satap 5 Rumbia</small></div></div>
+    <h2>SILIMA<br><em>Sistem Informasi dan Administrasi</em> 5 Rumbia</h2>
+    <p>Portal layanan administrasi UPT SMP Negeri Satap 5 Rumbia untuk mendukung pengelolaan data, persuratan, dan presensi sekolah.</p>
+    <div class="hf">© ${new Date().getFullYear()} UPT SMP Negeri Satap 5 Rumbia, Kabupaten Jeneponto</div>
+   </section>
+   <section class="lg"><div class="box">
+    <h3>Selamat datang 👋</h3><p class="sub">Masuk dengan akun yang diberikan sekolah.</p>
+    <label>Email</label><input id="em" type="email" autocomplete="username" placeholder="nama@email.com">
+    <label>Password</label><input id="pw" type="password" autocomplete="current-password" placeholder="••••••••">
+    <div class="err" id="le"></div><button class="btn" style="width:100%;margin-top:6px;padding:11px" id="lb">Masuk</button>
+    <p style="text-align:center;margin:16px 0 0;font-size:12.5px;color:var(--mut)">Lupa password? Hubungi admin sekolah.</p>
+   </div></section></div>`;
   const go = async () => {
     const b = $("#lb"); b.disabled = true; $("#le").textContent = "";
     const {data, error} = await sb.auth.signInWithPassword({email:$("#em").value.trim(), password:$("#pw").value});
@@ -405,8 +444,9 @@ function form(id){
     const p = {}; d.querySelectorAll("[data-k]").forEach(i => p[i.dataset.k] = i.value.trim() || null);
     if(c.req.some(k => !p[k])){ $("#fe").textContent = "Kolom bertanda * wajib diisi."; return; }
     $("#bs").disabled = true;
-    const {error} = await (id ? sb.from(c.table).update(p).eq("id", id) : sb.from(c.table).insert(p));
+    let {data, error} = await (id ? sb.from(c.table).update(p).eq("id", id).select() : sb.from(c.table).insert(p).select());
     $("#bs").disabled = false;
+    if(!error && !data?.length) error = {message:"Perubahan tidak tersimpan: akun ini belum punya izin mengubah data di database. Jalankan SQL perbaikan izin ubah."};
     if(error){ $("#fe").textContent = error.message.includes("duplicate") ? "Data dengan " + c.conflict.toUpperCase() + " tersebut sudah ada." : error.message; return; }
     d.close(); toast("Data tersimpan"); S.ok = 0; dataPage(cur.key);
   };
