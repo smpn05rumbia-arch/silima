@@ -93,9 +93,6 @@ dialog::backdrop{background:rgba(10,15,28,.55)}
 #sp table.nl th{text-align:center}
 #sp .ttd{margin:0 0 0 auto;width:300px;text-align:center}
 #sp .ttdrow{display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;page-break-inside:avoid}
-#sp .qr{width:36mm;text-align:center;font:7pt/1.25 "Segoe UI",Arial,sans-serif;color:#222}
-#sp .qrb{width:25mm;height:25mm;margin:0 auto 2px}
-#sp .qrb svg,#sp .qrb img{width:100%;height:100%;display:block}
 #sp .ringkas{line-height:1.3;font-size:11.5pt}
 #sp .ringkas p{margin:5px 0}
 #sp .foto{width:3cm;height:4cm;border:1px solid #000;display:flex;align-items:center;justify-content:center;text-align:center;font-size:9pt;color:#555}
@@ -272,9 +269,6 @@ function toast(m, bad){
 /* ---------- 3. Login ---------- */
 async function boot(){
   if(!sb){ $("#root").innerHTML = `<div class="center"><div class="note bad"><b>Konfigurasi belum diisi.</b><br>Isi <code>SB_URL</code> dan <code>SB_KEY</code> di bagian atas script.</div></div>`; return; }
-  // Alamat verifikasi dari QR (?v=KODE) dibuka tanpa login
-  const v = new URLSearchParams(location.search).get("v");
-  if(v){ verifikasiView(v); return; }
   const {data} = await sb.auth.getSession();
   data.session ? enter(data.session.user) : loginView();
   sb.auth.onAuthStateChange(ev => { if(ev === "SIGNED_OUT"){ S.ok = 0; loginView(); } });
@@ -738,12 +732,7 @@ async function buatSurat(){
     .gte("tanggal_surat", `${yr}-01-01`).lte("tanggal_surat", `${yr}-12-31`).limit(1);
   if(dup.data?.length){ $("#sbtn").disabled = false; E.textContent = `Nomor urut ${noUrut} sudah dipakai surat lain (${dup.data[0].nomor_lengkap}). Gunakan nomor berikutnya.`; return; }
 
-  let kode = kodeBaru(), res;
-  for(let i = 0; i < 3; i++){
-    res = await sb.from("silima_surat_log").insert({jenis:jk, nomor_urut:noUrut, nomor_lengkap:nomor, tanggal_surat:tgl, nama_utama:nama, detail:d, kode_verifikasi:kode});
-    if(!res.error || !/duplicate|unique/i.test(res.error.message)) break;
-    kode = kodeBaru();
-  }
+  const res = await sb.from("silima_surat_log").insert({jenis:jk, nomor_urut:noUrut, nomor_lengkap:nomor, tanggal_surat:tgl, nama_utama:nama, detail:d});
   $("#sbtn").disabled = false;
   if(res.error){ E.textContent = res.error.message; return; }
 
@@ -751,7 +740,7 @@ async function buatSurat(){
   if(NOMOR[key] !== undefined){ NOMOR[key] = noUrut + 1; await sb.from("silima_nomor_urut").upsert({jenis:jk, tahun:yr, berikutnya:noUrut + 1}); }
 
   toast("Surat tersimpan: " + nomor);
-  preview({jenis:jk, nomor_lengkap:nomor, detail:d, kode_verifikasi:kode});
+  preview({jenis:jk, nomor_lengkap:nomor, detail:d});
   suratPage("buat");
 }
 
@@ -823,8 +812,9 @@ function renderTabRiwayat(){
 async function hapusSurat(id){
   const r = riwayat.find(x => x.id === id);
   if(!r || !confirm(`Hapus riwayat surat nomor "${r.nomor_lengkap}"?`)) return;
-  const {error} = await sb.from("silima_surat_log").delete().eq("id", id);
+  const {data, error} = await sb.from("silima_surat_log").delete().eq("id", id).select();
   if(error){ toast(error.message, true); return; }
+  if(!data?.length){ toast("Riwayat tidak terhapus: tidak ada izin hapus di database. Jalankan SQL perbaikan izin hapus.", true); return; }
   toast("Riwayat surat dihapus"); suratPage("riwayat");
 }
 
@@ -873,9 +863,8 @@ async function preview(r){
     kepala:`<p>Yang bertanda tangan di bawah ini:</p>` + tb(row("Nama", s.kep) + row("NIP", s.nip) + row("Jabatan", pre + s.nama)) + `<p>dengan ini menerangkan bahwa:</p>`,
     tutup:`<p>Demikian surat keterangan ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.</p>`};
   const dok = DOK[jk](d, d.orang, h);
-  const qr = await qrHtml(r.kode_verifikasi);
   showDoc(`${kopHtml()}<div class="${dok.ringkas ? "ringkas" : ""}"><h3 class="jd">${dok.judul}</h3><div class="no">Nomor: ${esc(r.nomor_lengkap)}</div>${dok.isi}
-    <div class="ttdrow">${qr}<div class="ttd">${esc(d.tmpt || "Sarroanging")}, ${tglIndo(d.tgl)}<br>${pre}${s.sk}${ttdBox(d.ttd_digital)}<b><u>${esc(s.kep)}</u></b>${s.nip ? `<br>NIP. ${esc(s.nip)}` : ""}</div></div></div>`);
+    <div class="ttdrow"><div class="ttd">${esc(d.tmpt || "Sarroanging")}, ${tglIndo(d.tgl)}<br>${pre}${s.sk}${ttdBox(d.ttd_digital)}<b><u>${esc(s.kep)}</u></b>${s.nip ? `<br>NIP. ${esc(s.nip)}` : ""}</div></div></div>`);
 }
 
 /* ---------- 10. Transkrip Nilai (khusus admin) ---------- */
@@ -932,11 +921,11 @@ async function transkripPage(){
     d.ttd_digital = !!$("#tr_dig")?.checked;
     d.penandatangan = `${d.kepala} (Kepala Sekolah)`;
 
-    // Catat ke riwayat. Transkrip dengan nomor & nama yang sama diperbarui (kode verifikasi tetap).
+    // Catat ke riwayat. Transkrip dengan nomor & nama yang sama diperbarui.
     $("#tr_go").disabled = true;
     const ada = d.nomor ? riwayatTr.find(r => r.nomor === d.nomor && (r.nama || "").toLowerCase() === d.nama.toLowerCase()) : null;
     const row = {nomor:d.nomor || null, nama:d.nama, nisn:d.nisn || null, tgl_lulus:d.tgl_lulus, tgl_tetap:d.tgl_tetap,
-                 kode_verifikasi:ada?.kode_verifikasi || kodeBaru(), detail:d};
+                 detail:d};
     const {error} = ada ? await sb.from("silima_transkrip_log").update(row).eq("id", ada.id) : await sb.from("silima_transkrip_log").insert(row);
     $("#tr_go").disabled = false;
     if(error){ E.textContent = "Gagal mencatat transkrip: " + error.message; return; }
@@ -947,14 +936,14 @@ async function transkripPage(){
   muatRiwayatTr();
 }
 
-function transkripDoc(d, qr = ""){
+function transkripDoc(d){
   const w = 230;
   return `${kopHtml()}<h3 class="jd">TRANSKRIP NILAI</h3><div class="no">Nomor : ${esc(d.nomor || "-")}</div>` +
     tb(row("Satuan Pendidikan", d.satuan, w) + row("Nomor Pokok Sekolah Nasional", d.npsn, w) + row("Nama Lengkap", d.nama, w) +
        row("Tempat, Tanggal Lahir", d.ttl, w) + row("Nomor Induk Siswa Nasional", d.nisn, w) + row("Nomor Ijazah", d.no_ijazah, w) +
        row("Tanggal Kelulusan", tglIndo(d.tgl_lulus), w)) +
     tabelNilai(d.nilai) +
-    `<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px;page-break-inside:avoid">${qr}
+    `<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px;page-break-inside:avoid">
        <div style="display:flex;align-items:flex-start;gap:28px;margin-left:auto">
          <div class="foto">Pas Foto<br>3 x 4</div>
          <div style="width:290px;text-align:center">${esc(d.tempat)}, ${tglIndo(d.tgl_tetap)}<br>Kepala Sekolah,${ttdBox(d.ttd_digital)}<b><u>${esc(d.kepala)}</u></b>${d.nip ? `<br>NIP. ${esc(d.nip)}` : ""}</div>
@@ -1121,8 +1110,8 @@ function presensiDoc({judul, bulan, tahun, kolom, baris, rowH, ttd}){
     </div>`;
 }
 
-/* ---------- 12. Pengaturan bersama, QR verifikasi, tanda tangan digital ---------- */
-// Nomor urut manual, libur tambahan, gambar TTD/stempel, alamat situs: semua dibaca dari Supabase
+/* ---------- 12. Pengaturan bersama & tanda tangan digital ---------- */
+// Nomor urut manual, libur tambahan, gambar TTD/stempel: semua dibaca dari Supabase
 async function muatPengaturan(){
   const [f, g, h] = await Promise.all([
     sb.from("silima_nomor_urut").select("*"),
@@ -1133,56 +1122,12 @@ async function muatPengaturan(){
   ASET = Object.fromEntries((h.data || []).map(x => [x.kode, x.nilai]));
 }
 
-// Kode verifikasi acak 10 karakter (tanpa karakter yang mudah tertukar)
-function kodeBaru(){
-  const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", b = new Uint8Array(10);
-  crypto.getRandomValues(b);
-  return [...b].map(x => A[x % A.length]).join("");
-}
-const baseUrlAuto = () => location.href.split(/[?#]/)[0];
-const urlVerifikasi = kode => `${(ASET.url_verifikasi || baseUrlAuto()).replace(/[?#].*$/, "")}?v=${kode}`;
-
-const QR_SRC = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";
-const loadQr = () => window.qrcode ? Promise.resolve() : new Promise((ok, no) => {
-  const s = document.createElement("script"); s.src = QR_SRC; s.onload = ok;
-  s.onerror = () => no(new Error("Pustaka QR gagal dimuat. Periksa koneksi internet."));
-  document.head.appendChild(s);
-});
-async function qrSvg(text){
-  await loadQr();
-  const qr = window.qrcode(0, "M"); qr.addData(text); qr.make();
-  const svg = qr.createSvgTag(4, 0);
-  if(/viewBox/.test(svg)) return svg.replace(/<svg[^>]*>/, t => t.replace(/\s(width|height)="[^"]*"/g, ""));
-  return `<img src="${qr.createDataURL(4, 0)}" alt="QR" style="image-rendering:pixelated">`;
-}
-const qrBlock = (svg, kode) => `<div class="qr"><div class="qrb">${svg}</div>Pindai untuk memverifikasi<br>keaslian dokumen<br>Kode: ${kode.slice(0, 5)}-${kode.slice(5)}</div>`;
-async function qrHtml(kode){
-  if(!kode) return "";
-  try{ return qrBlock(await qrSvg(urlVerifikasi(kode)), kode); }
-  catch(e){ toast("QR tidak dapat dibuat: " + e.message, true); return ""; }
-}
-
 // Ruang tanda tangan: kosong (untuk tanda tangan basah) atau berisi gambar TTD + stempel
 function ttdBox(pakai){
   const ttd = pakai && ASET.ttd_kepsek, st = pakai && ASET.stempel;
   return `<div style="position:relative;height:92px">${
     st ? `<img src="${esc(st)}" style="position:absolute;left:8px;top:2px;height:84px;opacity:.88;mix-blend-mode:multiply" alt="">` : ""}${
     ttd ? `<img src="${esc(ttd)}" style="position:absolute;left:105px;top:6px;height:78px;mix-blend-mode:multiply" alt="">` : ""}</div>`;
-}
-
-// Halaman publik hasil pindai QR
-async function verifikasiView(kode){
-  const bersih = kode.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-  const box = html => { $("#root").innerHTML = `<div class="center"><div class="box"><div class="logo">S</div><h1>Verifikasi Dokumen</h1><p class="sub">UPT SMP Negeri Satap 5 Rumbia</p>${html}</div></div>`; };
-  box(`<div class="empty" style="padding:20px">Memeriksa kode…</div>`);
-  const {data, error} = await sb.rpc("silima_verifikasi", {p_kode:bersih});
-  if(error){ box(`<div class="note bad">Verifikasi gagal: ${esc(error.message)}</div>`); return; }
-  if(!data){ box(`<div class="note bad"><b>Dokumen tidak ditemukan.</b><br>Kode ${esc(bersih)} tidak terdaftar di sistem sekolah. Dokumen ini mungkin tidak asli.</div>`); return; }
-  const jenis = data.jenis === "transkrip" ? "Transkrip Nilai" : JENIS[data.jenis] ? JENIS[data.jenis].n : data.jenis;
-  box(`<div class="note" style="border-left-color:var(--ok)"><b style="color:var(--ok)">✔ Dokumen terdaftar</b><br>Dokumen ini tercatat resmi di sistem sekolah.</div>
-    <table style="margin-top:14px;white-space:normal">${[["Jenis", jenis], ["Nomor", data.nomor], ["Atas nama", data.nama], ["Tanggal", tglIndo(data.tanggal)], ["Ditandatangani", data.penandatangan || "-"]]
-      .map(([a, b]) => `<tr><th style="width:110px">${a}</th><td>${esc(b)}</td></tr>`).join("")}</table>
-    <p class="pm" style="margin-top:12px">Cocokkan data di atas dengan dokumen yang Anda pegang.</p>`);
 }
 
 /* --- Riwayat transkrip --- */
@@ -1204,16 +1149,16 @@ function drawRiwayatTr(err){
     : `<div class="empty">Belum ada transkrip yang dicetak.</div>`;
   $("#rt_ft").textContent = `Menampilkan ${list.length} dari ${riwayatTr.length} transkrip`;
 }
-async function cetakTranskrip(r){
+function cetakTranskrip(r){
   if(!r) return;
-  const qr = await qrHtml(r.kode_verifikasi);
-  showDoc(transkripDoc(r.detail, qr), {size:"A4 portrait", cls:"ringkas"});
+  showDoc(transkripDoc(r.detail), {size:"A4 portrait", cls:"ringkas"});
 }
 async function hapusTranskrip(id){
   const r = riwayatTr.find(x => x.id === id);
-  if(!r || !confirm(`Hapus catatan transkrip "${r.nama}"? Kode QR pada transkrip yang sudah dicetak tidak akan bisa diverifikasi lagi.`)) return;
-  const {error} = await sb.from("silima_transkrip_log").delete().eq("id", id);
+  if(!r || !confirm(`Hapus catatan transkrip "${r.nama}"?`)) return;
+  const {data, error} = await sb.from("silima_transkrip_log").delete().eq("id", id).select();
   if(error){ toast(error.message, true); return; }
+  if(!data?.length){ toast("Catatan tidak terhapus: tidak ada izin hapus di database.", true); return; }
   toast("Catatan transkrip dihapus"); muatRiwayatTr();
 }
 
@@ -1257,12 +1202,7 @@ async function pengaturanPage(){
       ${kartu("ttd_kepsek", "Tanda Tangan Kepala Sekolah", "Gunakan PNG dengan latar transparan agar menyatu dengan surat.")}
       ${kartu("stempel", "Stempel Sekolah", "PNG latar transparan. Stempel ditempatkan di samping tanda tangan.")}
     </div>
-    <div class="note" style="margin-top:16px"><b>Keamanan:</b> gambar tanda tangan hanya bisa dilihat admin dan TU. Surat hanya memakainya jika opsi <i>Sertakan tanda tangan digital &amp; stempel</i> dicentang saat membuat surat.</div>
-    <div class="panel pad" style="margin-top:16px"><h3 class="ph">Alamat Situs untuk QR Verifikasi</h3>
-      <p class="pm">Alamat halaman SILIMA yang akan dibuka saat QR dipindai (mis. alamat GitHub Pages). Kosongkan untuk memakai alamat halaman ini.</p>
-      <input id="st_url" value="${esc(ASET.url_verifikasi || "")}" placeholder="${esc(baseUrlAuto())}">
-      <div class="err" id="st_err"></div>
-      <div class="row"><button class="btn" id="st_save">Simpan</button></div></div>`;
+    <div class="note" style="margin-top:16px"><b>Keamanan:</b> gambar tanda tangan hanya bisa dilihat admin dan TU. Surat hanya memakainya jika opsi <i>Sertakan tanda tangan digital &amp; stempel</i> dicentang saat membuat surat.</div>`;
   document.querySelectorAll("[data-up]").forEach(inp => inp.onchange = async e => {
     const f = e.target.files[0]; if(!f) return;
     try{ await simpanAset(inp.dataset.up, await kecilkanGambar(f, 500)); toast("Gambar tersimpan"); pengaturanPage(); }
@@ -1272,12 +1212,6 @@ async function pengaturanPage(){
     if(!confirm("Hapus gambar ini?")) return;
     try{ await hapusAset(b.dataset.rm); toast("Gambar dihapus"); pengaturanPage(); }catch(err){ toast(err.message, true); }
   });
-  $("#st_save").onclick = async () => {
-    const v = $("#st_url").value.trim(), E = $("#st_err"); E.textContent = "";
-    if(v && !/^https?:\/\//i.test(v)){ E.textContent = "Alamat harus diawali http:// atau https://"; return; }
-    try{ v ? await simpanAset("url_verifikasi", v) : await hapusAset("url_verifikasi"); toast("Alamat situs disimpan"); }
-    catch(err){ E.textContent = err.message; }
-  };
 }
 
 boot();
