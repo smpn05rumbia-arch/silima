@@ -233,7 +233,34 @@ const LIBUR_NASIONAL = {
   "2026-08-17":"Proklamasi Kemerdekaan RI",
   "2026-08-25":"Maulid Nabi Muhammad S.A.W.",
   "2026-12-24":"Cuti Bersama Kelahiran Yesus Kristus",
-  "2026-12-25":"Kelahiran Yesus Kristus"
+  "2026-12-25":"Kelahiran Yesus Kristus",
+  // 2027
+  "2027-01-01":"Tahun Baru 2027 Masehi",
+  "2027-01-05":"Isra Mikraj Nabi Muhammad S.A.W.",
+  "2027-02-05":"Cuti Bersama Tahun Baru Imlek",
+  "2027-02-06":"Tahun Baru Imlek 2578 Kongzili",
+  "2027-03-08":"Hari Suci Nyepi (Tahun Baru Saka 1949)",
+  "2027-03-09":"Cuti Bersama Idul Fitri",
+  "2027-03-10":"Idul Fitri 1448 Hijriah",
+  "2027-03-11":"Idul Fitri 1448 Hijriah",
+  "2027-03-12":"Cuti Bersama Idul Fitri",
+  "2027-03-15":"Cuti Bersama Idul Fitri",
+  "2027-03-25":"Cuti Bersama Wafat Yesus Kristus",
+  "2027-03-26":"Wafat Yesus Kristus",
+  "2027-03-28":"Kebangkitan Yesus Kristus (Paskah)",
+  "2027-05-01":"Hari Buruh Internasional",
+  "2027-05-06":"Kenaikan Yesus Kristus",
+  "2027-05-17":"Idul Adha 1448 Hijriah",
+  "2027-05-18":"Cuti Bersama Idul Adha",
+  "2027-05-19":"Cuti Bersama Waisak",
+  "2027-05-20":"Hari Raya Waisak 2571 BE",
+  "2027-06-01":"Hari Lahir Pancasila",
+  "2027-06-06":"1 Muharam Tahun Baru Islam 1449 Hijriah",
+  "2027-08-15":"Maulid Nabi Muhammad S.A.W.",
+  "2027-08-17":"Proklamasi Kemerdekaan RI",
+  "2027-12-24":"Cuti Bersama Kelahiran Yesus Kristus",
+  "2027-12-25":"Kelahiran Yesus Kristus",
+  "2027-12-26":"Isra Mikraj Nabi Muhammad S.A.W."
 };
 // Lanskap tanpa ukuran kertas khusus: browser memakai kertas yang dipilih di dialog cetak (F4/Folio atau A4)
 const LANDSCAPE = "landscape";
@@ -1066,7 +1093,7 @@ function drawLibur(){
   const adaBawaan = Object.keys(LIBUR_NASIONAL).some(k => k.startsWith(t + "-"));
   box.innerHTML = `<h3 class="ph">Hari Libur · ${BLN[b-1]} ${t}</h3>
     <p class="pm">Hari Minggu otomatis ditandai merah. Libur di bawah ini ikut ditandai dan dicatat di bawah tabel.</p>
-    ${adaBawaan ? "" : `<div class="note" style="margin-bottom:8px">Daftar libur nasional bawaan baru tersedia untuk tahun 2026. Untuk ${t}, tambahkan hari libur secara manual di bawah.</div>`}
+    ${adaBawaan ? "" : `<div class="note" style="margin-bottom:8px">Daftar libur nasional bawaan tersedia untuk tahun 2026 dan 2027. Untuk ${t}, tambahkan hari libur secara manual di bawah.</div>`}
     ${items.length
       ? `<ul class="lib">${items.map(([k, v]) => `<li><b>${Number(k.slice(8))}</b><span>${esc(v)}</span>${extra[k] && canEdit() ? `<button class="btn sec sm" data-del="${k}" style="margin-left:auto">Hapus</button>` : ""}</li>`).join("")}</ul>`
       : `<div class="empty" style="padding:18px">Tidak ada libur tercatat pada bulan ini.</div>`}
