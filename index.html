@@ -183,6 +183,14 @@ const XLSX_SRC = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js
 
 const sb = SB_URL ? supabase.createClient(SB_URL, SB_KEY) : null;
 
+// Login tunggal (SSO) dengan Roster & Modul Ajar: username singkat dipetakan ke akun yang sama.
+// Sesi disimpan supabase-js di localStorage, jadi login di satu aplikasi berlaku di semua.
+const USERNAME_EMAIL_MAP = {
+  "guru": "guru@5rumbia.jpt.id",
+  "admin": "smpn.05.rumbia@gmail.com",
+  "smpn.05.rumbia": "smpn.05.rumbia@gmail.com"
+};
+
 // Kode klasifikasi arsip cadangan (dipakai jika belum ada di tabel silima_jenis_surat)
 const KODE_DEFAULT = {
   surat_tugas: "400.3.5.8",
@@ -340,16 +348,18 @@ function loginView(){
    </section>
    <section class="lg"><div class="box">
     <h3>Selamat datang 👋</h3><p class="sub">Masuk dengan akun yang diberikan sekolah.</p>
-    <label>Email</label><input id="em" type="email" autocomplete="username" placeholder="nama@email.com">
+    <label>Username</label><input id="em" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="guru atau admin">
     <label>Password</label><input id="pw" type="password" autocomplete="current-password" placeholder="••••••••">
     <div class="err" id="le"></div><button class="btn" style="width:100%;margin-top:6px;padding:11px" id="lb">Masuk</button>
     <p style="text-align:center;margin:16px 0 0;font-size:12.5px;color:var(--mut)">Lupa password? Hubungi admin sekolah.</p>
    </div></section></div>`;
   const go = async () => {
     const b = $("#lb"); b.disabled = true; $("#le").textContent = "";
-    const {data, error} = await sb.auth.signInWithPassword({email:$("#em").value.trim(), password:$("#pw").value});
+    const nama = $("#em").value.trim();
+    const email = USERNAME_EMAIL_MAP[nama.toLowerCase()] || nama;
+    const {data, error} = await sb.auth.signInWithPassword({email, password:$("#pw").value});
     b.disabled = false;
-    if(error){ $("#le").textContent = "Email atau password salah."; return; }
+    if(error){ $("#le").textContent = "Username atau password salah."; return; }
     enter(data.user);
   };
   $("#lb").onclick = go;
@@ -377,7 +387,7 @@ function shell(){
      <button class="btn sec sm" id="lo" style="margin-top:8px;color:#fff;border-color:rgba(255,255,255,.3)">Keluar</button></div>
   </aside><main id="main"></main></div>`;
   document.querySelectorAll(".nav[data-p]").forEach(b => b.onclick = () => nav(b.dataset.p));
-  $("#lo").onclick = () => sb.auth.signOut();
+  $("#lo").onclick = () => sb.auth.signOut({ scope: "local" });
 }
 
 function nav(p){
