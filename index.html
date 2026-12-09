@@ -1032,7 +1032,9 @@ function transkripDoc(d){
 const HARI = ["Min","Sen","Sel","Rab","Kam","Jum","Sab"];
 const pad2 = n => String(n).padStart(2, "0");
 const labelKelas = k => /^kelas\b/i.test(k) ? k : "Kelas " + k;
+const akhirBulan = (th, bl) => `${th}-${pad2(bl)}-${pad2(new Date(th, bl, 0).getDate())}`;
 let presTab = "guru";
+let urutanDraft = [];
 
 // Libur tambahan disimpan di database (tabel silima_hari_libur), sama untuk semua pengguna
 const getLiburExtra = () => LIBUR_DB;
@@ -1050,11 +1052,41 @@ function periodeHtml(){
   <div><label>Tahun *</label><input id="pr_tahun" type="number" min="2000" max="2100" value="${now.getFullYear()}"></div></div>`;
 }
 
-// Kepala sekolah ditaruh paling atas, sisanya urut abjad
-function urutGuru(){
+// Input tempat & tanggal pengesahan (otomatis menyesuaikan hari terakhir bulan terpilih)
+function pengesahanHtml(){
+  const now = new Date();
+  const defTgl = akhirBulan(now.getFullYear(), now.getMonth() + 1);
+  return `<div class="grid">
+    <div><label>Tempat Pengesahan *</label><input id="pr_tmpt" type="text" placeholder="Contoh: Sarroanging" value="${esc(lsGet("silima_last_tempat"))}"></div>
+    <div><label>Tanggal Pengesahan *</label><input id="pr_tgl_ttd" type="date" value="${defTgl}"></div>
+  </div>`;
+}
+
+function sinkronTanggalPengesahan(){
+  const p = periode(), el = $("#pr_tgl_ttd");
+  if(el && periodeValid(p)) el.value = akhirBulan(p.tahun, p.bulan);
+}
+
+// Urutan bawaan: Kepala Sekolah paling atas, sisanya urut abjad
+function urutGuruDefault(){
   const kn = (SC.principalName || "").trim().toLowerCase(), kp = String(SC.principalNip || "").trim();
   const isK = g => (kp && String(g.nip || "").trim() === kp) || (kn && (g.nama || "").trim().toLowerCase() === kn);
   return [...S.guru.filter(isK), ...S.guru.filter(g => !isK(g))];
+}
+
+// Urutan kustom dari database (silima_aset kode: urutan_presensi_guru), fallback ke bawaan
+function urutGuru(){
+  const def = urutGuruDefault();
+  if(!ASET.urutan_presensi_guru) return def;
+  try{
+    const ids = JSON.parse(ASET.urutan_presensi_guru);
+    if(!Array.isArray(ids) || !ids.length) return def;
+    const map = new Map(def.map(g => [g.id, g]));
+    const hasil = [];
+    ids.forEach(id => { if(map.has(id)){ hasil.push(map.get(id)); map.delete(id); } });
+    map.forEach(g => hasil.push(g)); // Guru baru ditaruh di bawah
+    return hasil;
+  }catch(e){ return def; }
 }
 
 async function presensiPage(tab){
@@ -1066,35 +1098,53 @@ async function presensiPage(tab){
   <div class="tabs">
     <button class="tab ${presTab === "guru" ? "on" : ""}" data-pt="guru">👨‍🏫 Presensi Guru</button>
     <button class="tab ${presTab === "siswa" ? "on" : ""}" data-pt="siswa">🎓 Presensi Siswa</button>
+    ${canEdit() ? `<button class="tab ${presTab === "urutan" ? "on" : ""}" data-pt="urutan">🔢 Urutan Guru</button>` : ""}
   </div>
-  <div class="split"><div class="panel pad" id="pr_form"></div><div class="panel pad" id="pr_libur"></div></div>`;
+  <div id="pr_wrap"></div>`;
   document.querySelectorAll(".tab[data-pt]").forEach(b => b.onclick = () => presensiPage(b.dataset.pt));
+
+  if(presTab === "urutan"){
+    urutanDraft = urutGuru().map(g => g.id);
+    renderUrutanGuru();
+    return;
+  }
+
+  $("#pr_wrap").innerHTML = `<div class="split"><div class="panel pad" id="pr_form"></div><div class="panel pad" id="pr_libur"></div></div>`;
   presTab === "guru" ? formPresGuru() : formPresSiswa();
-  $("#pr_bulan").onchange = drawLibur; $("#pr_tahun").oninput = drawLibur;
+  const onPeriodeChange = () => { sinkronTanggalPengesahan(); drawLibur(); };
+  $("#pr_bulan").onchange = onPeriodeChange;
+  $("#pr_tahun").oninput = onPeriodeChange;
   drawLibur();
 }
 
 function formPresGuru(){
+  const adaTtd = !!(ASET.ttd_kepsek || ASET.stempel);
   $("#pr_form").innerHTML = `<h3 class="ph">Presensi Guru</h3>
     <p class="pm">Daftar hadir bulanan guru, 6 hari kerja. Hari Minggu dan hari libur ditandai merah. Dicetak pada kertas F4 landscape.</p>
     ${periodeHtml()}
+    ${pengesahanHtml()}
     <label>Guru yang Dicantumkan (${S.guru.length})</label>
     <div class="chk">${S.guru.length ? urutGuru().map(g => `<label><input type="checkbox" class="pr_g" value="${g.id}" checked>${esc(g.nama)}${g.nip ? ` <span style="color:var(--mut)">· ${esc(g.nip)}</span>` : ""}</label>`).join("") : `<span style="color:var(--mut)">Belum ada data guru. Tambahkan di menu Data Guru.</span>`}</div>
     <div class="note" style="margin-top:12px">Penandatangan: <b>Kepala Sekolah</b> ${SC.principalName ? "– " + esc(SC.principalName) : "(nama belum diatur di pengaturan sekolah)"}</div>
+    ${adaTtd ? `<label style="display:flex;gap:8px;align-items:center;font-weight:400;color:var(--tx);cursor:pointer;margin-top:12px"><input type="checkbox" id="pr_dig">Sertakan tanda tangan digital &amp; stempel Kepala Sekolah</label>` : ""}
     <div class="err" id="pr_err"></div>
     <div class="row"><button class="btn sec" id="pr_all">Pilih / kosongkan semua</button><button class="btn" id="pr_go">🖨 Pratinjau &amp; Cetak</button></div>`;
   $("#pr_all").onclick = () => { const c = [...document.querySelectorAll(".pr_g")], on = c.some(x => !x.checked); c.forEach(x => x.checked = on); };
   $("#pr_go").onclick = () => {
     const p = periode(), E = $("#pr_err"); E.textContent = "";
+    const tmpt = $("#pr_tmpt").value.trim(), tglTtd = $("#pr_tgl_ttd").value;
     if(!periodeValid(p)){ E.textContent = "Bulan atau tahun tidak valid."; return; }
+    if(!tmpt || !tglTtd){ E.textContent = "Tempat dan tanggal pengesahan wajib diisi."; return; }
     const ids = [...document.querySelectorAll(".pr_g:checked")].map(c => c.value);
     const rows = urutGuru().filter(g => ids.includes(g.id));
     if(!rows.length){ E.textContent = "Pilih minimal satu guru."; return; }
+    lsSet("silima_last_tempat", tmpt);
     showDoc(presensiDoc({
       judul:"PRESENSI GURU", ...p,
       kolom:[{h:"No", w:8}, {h:"Nama Guru / NIP", w:64, c:"l"}],
       baris:rows.map((g, i) => [i + 1, `<b>${esc(g.nama)}</b><br><span style="font-size:8pt">NIP. ${esc(g.nip || "-")}</span>`]),
-      rowH:8, ttd:{jabatan:"Kepala Sekolah", nama:SC.principalName || "", nip:SC.principalNip || ""}
+      rowH:8,
+      ttd:{jabatan:"Kepala Sekolah", nama:SC.principalName || "", nip:SC.principalNip || "", tempat:tmpt, tanggal:tglTtd, digital:!!$("#pr_dig")?.checked}
     }), {size:LANDSCAPE, margin:"10mm 12mm", hint:HINT_LANDSCAPE});
   };
 }
@@ -1108,6 +1158,7 @@ function formPresSiswa(){
     <select id="pr_kelas">${kls.length ? kls.map(k => `<option value="${esc(k)}">${esc(labelKelas(k))}</option>`).join("") : `<option value="">(Data Siswa masih kosong)</option>`}</select>
     <div class="pm" id="pr_cnt" style="margin-top:4px"></div>
     ${periodeHtml()}
+    ${pengesahanHtml()}
     <div class="grid">
       <div><label>Jenis Penandatangan</label><select id="pr_peran">${peran.map(p => `<option>${p}</option>`).join("")}</select></div>
       <div><label>Pilih dari Data Guru</label><select id="pr_pilih"><option value="">-- isi otomatis --</option>${S.guru.map(g => `<option value="${g.id}">${esc(g.nama)}</option>`).join("")}</select></div>
@@ -1121,17 +1172,75 @@ function formPresSiswa(){
   $("#pr_pilih").onchange = () => { const g = S.guru.find(x => x.id === $("#pr_pilih").value); if(g){ $("#pr_nama").value = g.nama || ""; $("#pr_nip").value = g.nip || ""; } };
   $("#pr_go").onclick = () => {
     const p = periode(), E = $("#pr_err"); E.textContent = "";
+    const tmpt = $("#pr_tmpt").value.trim(), tglTtd = $("#pr_tgl_ttd").value;
     if(!periodeValid(p)){ E.textContent = "Bulan atau tahun tidak valid."; return; }
+    if(!tmpt || !tglTtd){ E.textContent = "Tempat dan tanggal pengesahan wajib diisi."; return; }
     const kelas = $("#pr_kelas").value, nama = $("#pr_nama").value.trim();
     const sis = S.siswa.filter(s => s.kelas === kelas);
     if(!kelas || !sis.length){ E.textContent = "Tidak ada siswa pada kelas yang dipilih."; return; }
     if(!nama){ E.textContent = "Nama penandatangan wajib diisi."; $("#pr_nama").focus(); return; }
+    lsSet("silima_last_tempat", tmpt);
     showDoc(presensiDoc({
       judul:"PRESENSI SISWA - " + labelKelas(kelas).toUpperCase(), ...p,
       kolom:[{h:"No", w:8}, {h:"NISN / NIS", w:30}, {h:"Nama Siswa", w:64, c:"l"}, {h:"L/P", w:11}],
       baris:sis.map((s, i) => [i + 1, esc(s.nisn || s.nipd || "-"), esc(s.nama), esc(s.jk || "-")]),
-      rowH:sis.length > 30 ? 6 : 7, ttd:{jabatan:$("#pr_peran").value, nama, nip:$("#pr_nip").value.trim()}
+      rowH:sis.length > 30 ? 6 : 7,
+      ttd:{jabatan:$("#pr_peran").value, nama, nip:$("#pr_nip").value.trim(), tempat:tmpt, tanggal:tglTtd, digital:false}
     }), {size:LANDSCAPE, margin:"10mm 12mm", hint:HINT_LANDSCAPE});
+  };
+}
+
+// Tab Pengaturan Urutan Guru (Opsi A)
+function renderUrutanGuru(){
+  const map = new Map(S.guru.map(g => [g.id, g]));
+  const list = urutanDraft.map(id => map.get(id)).filter(Boolean);
+  $("#pr_wrap").innerHTML = `<div class="panel pad">
+    <h3 class="ph">Pengaturan Urutan Nama Presensi Guru</h3>
+    <p class="pm">Atur urutan tampil nama guru pada lembar presensi menggunakan tombol panah. Pengaturan ini tersimpan di database dan berlaku untuk semua pengguna.</p>
+    ${list.length ? `<div class="tw" style="margin-top:12px;border:1px solid var(--bd);border-radius:10px"><table>
+      <thead><tr><th style="width:54px">No</th><th>Nama Guru</th><th>NIP</th><th>Jabatan / Tugas</th><th style="width:110px;text-align:right">Geser</th></tr></thead>
+      <tbody>${list.map((g, i) => `<tr>
+        <td><b>${i + 1}</b></td>
+        <td><b>${esc(g.nama)}</b></td>
+        <td>${esc(g.nip || "-")}</td>
+        <td>${esc(g.tugas_tambahan || g.jabatan || "-")}</td>
+        <td class="act">
+          <button class="btn sec sm" data-mv="-1" data-idx="${i}" ${i === 0 ? "disabled" : ""} title="Naik">▲</button>
+          <button class="btn sec sm" data-mv="1" data-idx="${i}" ${i === list.length - 1 ? "disabled" : ""} title="Turun">▼</button>
+        </td>
+      </tr>`).join("")}</tbody>
+    </table></div>
+    <div class="row">
+      <button class="btn sec" id="ur_reset">Reset Default (Kepsek &amp; Abjad)</button>
+      <button class="btn" id="ur_save">💾 Simpan Urutan</button>
+    </div>` : `<div class="empty">Belum ada data guru.</div>`}
+  </div>`;
+
+  document.querySelectorAll("[data-mv]").forEach(btn => btn.onclick = () => {
+    const idx = Number(btn.dataset.idx), dir = Number(btn.dataset.mv);
+    const target = idx + dir;
+    if(target < 0 || target >= urutanDraft.length) return;
+    [urutanDraft[idx], urutanDraft[target]] = [urutanDraft[target], urutanDraft[idx]];
+    renderUrutanGuru();
+  });
+
+  if($("#ur_reset")) $("#ur_reset").onclick = async () => {
+    if(!confirm("Kembalikan urutan nama guru ke pengaturan awal (Kepala Sekolah paling atas, sisanya urut abjad)?")) return;
+    try{
+      await hapusAset("urutan_presensi_guru");
+      urutanDraft = urutGuruDefault().map(g => g.id);
+      toast("Urutan dikembalikan ke pengaturan awal");
+      renderUrutanGuru();
+    }catch(err){ toast("Gagal mereset: " + err.message, true); }
+  };
+
+  if($("#ur_save")) $("#ur_save").onclick = async () => {
+    const b = $("#ur_save"); b.disabled = true;
+    try{
+      await simpanAset("urutan_presensi_guru", JSON.stringify(urutanDraft));
+      toast("Urutan presensi guru berhasil disimpan");
+    }catch(err){ toast("Gagal menyimpan: " + err.message, true); }
+    b.disabled = false;
   };
 }
 
@@ -1165,7 +1274,7 @@ function drawLibur(){
   });
 }
 
-// Dokumen presensi: kop + judul + tabel + catatan libur + tanda tangan
+// Dokumen presensi: kop + judul + tabel + catatan libur + tempat/tanggal & tanda tangan
 function presensiDoc({judul, bulan, tahun, kolom, baris, rowH, ttd}){
   const n = new Date(tahun, bulan, 0).getDate(), libur = liburBulan(tahun, bulan);
   const hari = [], catatan = [];
@@ -1178,12 +1287,14 @@ function presensiDoc({judul, bulan, tahun, kolom, baris, rowH, ttd}){
   const thead = `<thead><tr>${kolom.map(k => `<th rowspan="2">${k.h}</th>`).join("")}${hari.map(x => `<th class="${x.merah ? "mr" : ""}">${x.d}</th>`).join("")}</tr>
     <tr>${hari.map(x => `<th class="hr ${x.merah ? "mr" : ""}">${HARI[x.w]}</th>`).join("")}</tr></thead>`;
   const tbody = baris.map(r => `<tr style="height:${rowH}mm">${r.map((c, i) => `<td class="${kolom[i].c || ""}">${c}</td>`).join("")}${hari.map(x => `<td class="${x.merah ? "mr" : ""}"></td>`).join("")}</tr>`).join("");
+  const ruangTtd = ttd.digital ? ttdBox(true) : `<br><br><br><br>`;
+  const barisTgl = ttd.tempat ? `${esc(ttd.tempat)}, ${tglIndo(ttd.tanggal)}<br>` : "";
   return `${kopHtml()}
     <div class="pr-judul"><b style="font-size:12pt">${esc(judul)}</b><br><b style="font-size:10pt">BULAN: ${BLN[bulan-1].toUpperCase()} ${tahun}</b></div>
     <table class="pr"><colgroup>${cols}</colgroup>${thead}<tbody>${tbody}</tbody></table>
     <div class="pr-foot">
       <div class="pr-cat">${catatan.length ? `<b>Catatan Libur Nasional / Cuti Bersama:</b><br>${catatan.map(esc).join("<br>")}` : "Catatan: Tidak ada libur nasional / cuti bersama di luar hari Minggu pada bulan ini."}</div>
-      <div class="pr-ttd">Mengetahui,<br>${esc(ttd.jabatan)}<br><br><br><br><b><u>${esc(ttd.nama)}</u></b><br>NIP. ${esc(ttd.nip || "-")}</div>
+      <div class="pr-ttd">${barisTgl}Mengetahui,<br>${esc(ttd.jabatan)}${ruangTtd}<b><u>${esc(ttd.nama)}</u></b><br>NIP. ${esc(ttd.nip || "-")}</div>
     </div>`;
 }
 
