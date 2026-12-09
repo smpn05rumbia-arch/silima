@@ -94,7 +94,29 @@ main{padding:26px 30px;min-width:0}
 table{width:100%;border-collapse:collapse;white-space:nowrap}
 th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--bd)}
 th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);background:var(--bg)}
-tr:last-child td{border-bottom:0}td.act{text-align:right;display:flex;gap:6px;justify-content:flex-end}
+tr:last-child td{border-bottom:0}td.act{text-align:right;white-space:nowrap}td.act .btn{margin-left:6px}
+/* Tabel data dengan kolom beku (Nama & NIP/NISN), header, dan kolom aksi */
+.tw.v{max-height:calc(100vh - 250px);min-height:260px;overflow:auto}
+table.frz{--w1:210px;--w2:185px;border-collapse:separate;border-spacing:0}
+table.frz th,table.frz td{border-bottom:1px solid var(--bd)}
+table.frz tbody tr:last-child td{border-bottom:0}
+table.frz thead th{position:sticky;top:0;z-index:3}
+table.frz td:nth-child(1),table.frz th:nth-child(1){position:sticky;left:0;width:var(--w1);min-width:var(--w1);max-width:var(--w1);overflow:hidden;text-overflow:ellipsis}
+table.frz td:nth-child(2),table.frz th:nth-child(2){position:sticky;left:var(--w1);width:var(--w2);min-width:var(--w2);max-width:var(--w2);overflow:hidden;text-overflow:ellipsis;box-shadow:inset -1px 0 0 var(--bd),3px 0 4px -2px rgba(0,0,0,.12)}
+table.frz td:nth-child(1),table.frz td:nth-child(2),table.frz td.act{background:var(--card);z-index:2}
+table.frz th:nth-child(1),table.frz th:nth-child(2),table.frz th.actth{z-index:5}
+table.frz td:nth-child(1){font-weight:600}
+table.frz td.act,table.frz th.actth{position:sticky;right:0;box-shadow:inset 1px 0 0 var(--bd),-3px 0 4px -2px rgba(0,0,0,.12)}
+table.frz th.actth{background:var(--bg)}
+@media(max-width:800px){
+  table.frz{--w1:140px;--w2:0px}
+  /* di layar kecil hanya Nama yang dibekukan */
+  table.frz td:nth-child(2),table.frz th:nth-child(2){position:static;width:auto;min-width:0;max-width:none;box-shadow:none}
+  table.frz th:nth-child(2){background:var(--bg)}
+  table.frz td:nth-child(2){background:var(--card)}
+  table.frz td:nth-child(1){box-shadow:inset -1px 0 0 var(--bd)}
+  table.frz th:nth-child(1){box-shadow:inset -1px 0 0 var(--bd)}
+}
 .empty{padding:40px;text-align:center;color:var(--mut)}
 .foot{padding:10px 14px;color:var(--mut);font-size:12.5px;border-top:1px solid var(--bd)}
 .tabs{display:flex;gap:8px;margin-bottom:18px;border-bottom:1px solid var(--bd);padding-bottom:10px;flex-wrap:wrap}
@@ -411,7 +433,7 @@ async function beranda(){
 }
 
 /* ---------- 6. Data Siswa & Data Guru ---------- */
-async function dataPage(key){
+async function dataPage(key, keep){
   const c = CFG[key], m = $("#main");
   m.innerHTML = `<div class="head"><h2>${c.title}</h2></div><div class="empty">Memuat…</div>`;
   const {data, error} = await sb.from(c.table).select("*").order("nama").limit(2000);
@@ -422,26 +444,35 @@ async function dataPage(key){
     ${canEdit() ? `<label class="btn sec" style="margin:0;color:var(--tx);font-size:14px">⬆ Impor CSV<input type="file" id="imp" accept=".csv" hidden></label><button class="btn" id="add">+ Tambah</button>` : ""}</div>
    <div class="panel"><div class="tools"><input id="q" placeholder="Cari nama / nomor…">
     ${kelas.length ? `<select id="kf"><option value="">Semua ${c.filter}</option>${kelas.map(k => `<option>${esc(k)}</option>`).join("")}</select>` : ""}</div>
-    <div class="tw" id="tb"></div><div class="foot" id="ft"></div></div>`;
+    <div class="tw v" id="tb"></div><div class="foot" id="ft"></div></div>`;
   $("#q").oninput = drawData;
   if($("#kf")) $("#kf").onchange = drawData;
-  if(canEdit()){ $("#add").onclick = () => form(); $("#imp").onchange = e => importCsv(e.target.files[0]); }
+  if(canEdit()){ $("#add").onclick = () => bukaForm(); $("#imp").onchange = e => importCsv(e.target.files[0]); }
+  // Klik Ubah/Hapus lewat event delegation (menghindari bentrok nama fungsi dengan properti tombol)
+  $("#tb").onclick = e => {
+    const b = e.target.closest("button[data-aksi]"); if(!b) return;
+    b.dataset.aksi === "ubah" ? bukaForm(b.dataset.id) : hapus(b.dataset.id);
+  };
+  // Pulihkan pencarian, filter, dan posisi gulir setelah simpan
+  if(keep){ $("#q").value = keep.q || ""; if($("#kf")) $("#kf").value = keep.kf || ""; }
   drawData();
+  if(keep) $("#tb").scrollTop = keep.st || 0;
 }
+const keepState = () => ({q:$("#q")?.value || "", kf:$("#kf")?.value || "", st:$("#tb")?.scrollTop || 0});
 
 function drawData(){
   const c = CFG[cur.key], q = ($("#q").value || "").toLowerCase(), kf = $("#kf")?.value || "";
   const rows = cur.rows.filter(r => (!kf || r[c.filter] === kf) && (!q || Object.values(r).some(v => String(v ?? "").toLowerCase().includes(q))));
   const lab = Object.fromEntries(c.f.map(x => [x[0], x[1]]));
   $("#tb").innerHTML = rows.length
-    ? `<table><thead><tr>${c.show.map(k => `<th>${lab[k]}</th>`).join("")}${canEdit() ? "<th></th>" : ""}</tr></thead><tbody>${
-        rows.map(r => `<tr>${c.show.map(k => `<td>${esc(r[k])}</td>`).join("")}${canEdit() ? `<td class="act"><button class="btn sec sm" onclick="form('${esc(r.id)}')">Ubah</button><button class="btn sec sm" style="color:var(--bad)" onclick="hapus('${esc(r.id)}')">Hapus</button></td>` : ""}</tr>`).join("")
+    ? `<table class="frz"><thead><tr>${c.show.map(k => `<th>${lab[k]}</th>`).join("")}${canEdit() ? `<th class="actth"></th>` : ""}</tr></thead><tbody>${
+        rows.map(r => `<tr>${c.show.map(k => `<td title="${esc(r[k])}">${esc(r[k])}</td>`).join("")}${canEdit() ? `<td class="act"><button class="btn sec sm" data-aksi="ubah" data-id="${esc(r.id)}">Ubah</button><button class="btn sec sm" style="color:var(--bad)" data-aksi="hapus" data-id="${esc(r.id)}">Hapus</button></td>` : ""}</tr>`).join("")
       }</tbody></table>`
     : `<div class="empty">Tidak ada data.</div>`;
   $("#ft").textContent = `${rows.length} dari ${cur.rows.length} data`;
 }
 
-function form(id){
+function bukaForm(id){
   const c = CFG[cur.key], r = id != null ? (cur.rows.find(x => String(x.id) === String(id)) || {}) : {}, d = $("#dlg");
   d.innerHTML = `<h2 style="margin:0 0 4px">${id ? "Ubah" : "Tambah"} ${c.title.replace("Data ", "")}</h2><div class="grid">${
     c.f.map(([k, l, t, o]) => `<div class="${k === "nama" ? "full" : ""}"><label>${l}${c.req.includes(k) ? " *" : ""}</label>${
@@ -458,7 +489,8 @@ function form(id){
     $("#bs").disabled = false;
     if(!error && !data?.length) error = {message:"Perubahan tidak tersimpan: akun ini belum punya izin mengubah data di database. Jalankan SQL perbaikan izin ubah."};
     if(error){ $("#fe").textContent = error.message.includes("duplicate") ? "Data dengan " + c.conflict.toUpperCase() + " tersebut sudah ada." : error.message; return; }
-    d.close(); toast("Data tersimpan"); S.ok = 0; dataPage(cur.key);
+    const keep = keepState();
+    d.close(); toast("Data tersimpan"); S.ok = 0; dataPage(cur.key, keep);
   };
 }
 
@@ -466,7 +498,7 @@ async function hapus(id){
   const r = cur.rows.find(x => String(x.id) === String(id));
   if(!confirm(`Hapus "${r.nama}"? Tindakan ini tidak dapat dibatalkan.`)) return;
   const {error} = await sb.from(CFG[cur.key].table).delete().eq("id", r.id ?? id);
-  if(error) toast(error.message, true); else { toast("Data dihapus"); S.ok = 0; dataPage(cur.key); }
+  if(error) toast(error.message, true); else { const keep = keepState(); toast("Data dihapus"); S.ok = 0; dataPage(cur.key, keep); }
 }
 
 function parseCsv(t){
