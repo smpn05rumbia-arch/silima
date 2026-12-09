@@ -435,14 +435,14 @@ function drawData(){
   const lab = Object.fromEntries(c.f.map(x => [x[0], x[1]]));
   $("#tb").innerHTML = rows.length
     ? `<table><thead><tr>${c.show.map(k => `<th>${lab[k]}</th>`).join("")}${canEdit() ? "<th></th>" : ""}</tr></thead><tbody>${
-        rows.map(r => `<tr>${c.show.map(k => `<td>${esc(r[k])}</td>`).join("")}${canEdit() ? `<td class="act"><button class="btn sec sm" onclick="form('${r.id}')">Ubah</button><button class="btn sec sm" style="color:var(--bad)" onclick="hapus('${r.id}')">Hapus</button></td>` : ""}</tr>`).join("")
+        rows.map(r => `<tr>${c.show.map(k => `<td>${esc(r[k])}</td>`).join("")}${canEdit() ? `<td class="act"><button class="btn sec sm" onclick="form('${esc(r.id)}')">Ubah</button><button class="btn sec sm" style="color:var(--bad)" onclick="hapus('${esc(r.id)}')">Hapus</button></td>` : ""}</tr>`).join("")
       }</tbody></table>`
     : `<div class="empty">Tidak ada data.</div>`;
   $("#ft").textContent = `${rows.length} dari ${cur.rows.length} data`;
 }
 
 function form(id){
-  const c = CFG[cur.key], r = id ? cur.rows.find(x => x.id === id) : {}, d = $("#dlg");
+  const c = CFG[cur.key], r = id != null ? (cur.rows.find(x => String(x.id) === String(id)) || {}) : {}, d = $("#dlg");
   d.innerHTML = `<h2 style="margin:0 0 4px">${id ? "Ubah" : "Tambah"} ${c.title.replace("Data ", "")}</h2><div class="grid">${
     c.f.map(([k, l, t, o]) => `<div class="${k === "nama" ? "full" : ""}"><label>${l}${c.req.includes(k) ? " *" : ""}</label>${
       t === "sel" ? `<select data-k="${k}"><option value=""></option>${o.map(v => `<option ${r[k] === v ? "selected" : ""}>${v}</option>`).join("")}</select>`
@@ -454,7 +454,7 @@ function form(id){
     const p = {}; d.querySelectorAll("[data-k]").forEach(i => p[i.dataset.k] = i.value.trim() || null);
     if(c.req.some(k => !p[k])){ $("#fe").textContent = "Kolom bertanda * wajib diisi."; return; }
     $("#bs").disabled = true;
-    let {data, error} = await (id ? sb.from(c.table).update(p).eq("id", id).select() : sb.from(c.table).insert(p).select());
+    let {data, error} = await (id != null ? sb.from(c.table).update(p).eq("id", r.id ?? id).select() : sb.from(c.table).insert(p).select());
     $("#bs").disabled = false;
     if(!error && !data?.length) error = {message:"Perubahan tidak tersimpan: akun ini belum punya izin mengubah data di database. Jalankan SQL perbaikan izin ubah."};
     if(error){ $("#fe").textContent = error.message.includes("duplicate") ? "Data dengan " + c.conflict.toUpperCase() + " tersebut sudah ada." : error.message; return; }
@@ -463,9 +463,9 @@ function form(id){
 }
 
 async function hapus(id){
-  const r = cur.rows.find(x => x.id === id);
+  const r = cur.rows.find(x => String(x.id) === String(id));
   if(!confirm(`Hapus "${r.nama}"? Tindakan ini tidak dapat dibatalkan.`)) return;
-  const {error} = await sb.from(CFG[cur.key].table).delete().eq("id", id);
+  const {error} = await sb.from(CFG[cur.key].table).delete().eq("id", r.id ?? id);
   if(error) toast(error.message, true); else { toast("Data dihapus"); S.ok = 0; dataPage(cur.key); }
 }
 
@@ -1081,9 +1081,9 @@ function urutGuru(){
   try{
     const ids = JSON.parse(ASET.urutan_presensi_guru);
     if(!Array.isArray(ids) || !ids.length) return def;
-    const map = new Map(def.map(g => [g.id, g]));
+    const map = new Map(def.map(g => [String(g.id), g]));
     const hasil = [];
-    ids.forEach(id => { if(map.has(id)){ hasil.push(map.get(id)); map.delete(id); } });
+    ids.forEach(id => { const sid = String(id); if(map.has(sid)){ hasil.push(map.get(sid)); map.delete(sid); } });
     map.forEach(g => hasil.push(g)); // Guru baru ditaruh di bawah
     return hasil;
   }catch(e){ return def; }
@@ -1135,8 +1135,8 @@ function formPresGuru(){
     const tmpt = $("#pr_tmpt").value.trim(), tglTtd = $("#pr_tgl_ttd").value;
     if(!periodeValid(p)){ E.textContent = "Bulan atau tahun tidak valid."; return; }
     if(!tmpt || !tglTtd){ E.textContent = "Tempat dan tanggal pengesahan wajib diisi."; return; }
-    const ids = [...document.querySelectorAll(".pr_g:checked")].map(c => c.value);
-    const rows = urutGuru().filter(g => ids.includes(g.id));
+    const ids = [...document.querySelectorAll(".pr_g:checked")].map(c => String(c.value));
+    const rows = urutGuru().filter(g => ids.includes(String(g.id)));
     if(!rows.length){ E.textContent = "Pilih minimal satu guru."; return; }
     lsSet("silima_last_tempat", tmpt);
     showDoc(presensiDoc({
@@ -1192,8 +1192,8 @@ function formPresSiswa(){
 
 // Tab Pengaturan Urutan Guru (Opsi A)
 function renderUrutanGuru(){
-  const map = new Map(S.guru.map(g => [g.id, g]));
-  const list = urutanDraft.map(id => map.get(id)).filter(Boolean);
+  const map = new Map(S.guru.map(g => [String(g.id), g]));
+  const list = urutanDraft.map(id => map.get(String(id))).filter(Boolean);
   $("#pr_wrap").innerHTML = `<div class="panel pad">
     <h3 class="ph">Pengaturan Urutan Nama Presensi Guru</h3>
     <p class="pm">Atur urutan tampil nama guru pada lembar presensi menggunakan tombol panah. Pengaturan ini tersimpan di database dan berlaku untuk semua pengguna.</p>
