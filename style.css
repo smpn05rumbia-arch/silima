@@ -167,8 +167,10 @@ textarea{resize:vertical;min-height:66px;line-height:1.45}
 #sp table.sk-bio{margin:4px 0 6px 8px;width:auto}
 #sp table.sk-bio td{padding:1px 4px}
 #sp .sk-ttd-wrap{display:flex;justify-content:flex-end;margin-top:16px;page-break-inside:avoid}
-#sp .sk-ttd-box{width:310px;text-align:left}
-#sp .sk-ttd-box .sk-ttd-nama{text-align:center;margin-top:6px}
+#sp .sk-ttd-box{width:320px;text-align:left}
+#sp .sk-ttd-box table{margin:0;width:100%}
+#sp .sk-ttd-box td{padding:1px 4px 1px 0}
+#sp .sk-ttd-box .sk-ttd-nama{text-align:left;margin-top:6px}
 #sp .sk-tembusan{margin-top:14px;font-size:10.5pt;page-break-inside:avoid}
 #sp .sk-tembusan ol{margin:2px 0 0;padding-left:18px}
 #sp .sk-lampiran{page-break-before:always;padding-top:4px}
