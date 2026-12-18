@@ -886,7 +886,7 @@ function buildSkDoc(record){
       ${lampHead("I")}
       <div class="sk-lamp-judul">PEMBAGIAN TUGAS GURU DALAM KEGIATAN PROSES BELAJAR MENGAJAR<br>SEMESTER ${esc((d.semester || "").toUpperCase())} TAHUN PELAJARAN ${esc(d.ta)}</div>
       <table class="sk-tbl">
-        <thead><tr><th style="width:32px">No</th><th>Nama / NIP</th><th>Pangkat / Status</th><th>Mata Pelajaran</th><th style="width:78px">Kelas</th><th style="width:52px">Jml Jam</th><th>Ket</th></tr></thead>
+        <thead><tr><th style="width:32px">No</th><th>Nama / NIP</th><th>Pangkat / Kepegawaian</th><th>Mata Pelajaran</th><th style="width:78px">Kelas</th><th style="width:52px">Jml Jam</th><th>Ket</th></tr></thead>
         <tbody>${mj.map((r, i) => `<tr>
           <td style="text-align:center">${i + 1}</td>
           <td><b>${esc(r.nama)}</b>${r.nip ? `<br><span style="font-size:9pt">NIP. ${esc(r.nip)}</span>` : ""}</td>
