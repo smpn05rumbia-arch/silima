@@ -6,16 +6,16 @@
 
 const KODE_SK_DEFAULT = {
   sk_pembagian_tugas: "400.3.5.8",
-  sk_non_asn:         "800.1.2.5",
+  sk_non_asn:         "400.3.5.8",
   sk_kalab_ipa:       "400.3.5.8",
   sk_kalab_pai:       "400.3.5.8",
   sk_perpus:          "400.3.5.8",
   sk_waka_kur:        "400.3.5.8",
   sk_waka_sarpras:    "400.3.5.8",
   sk_waka_kesiswaan:  "400.3.5.8",
-  sk_pembina_ekskul:  "400.3.5.6",
-  sk_tata_usaha:      "800.1.11.1",
-  sk_bujang:          "800.1.11.1"
+  sk_pembina_ekskul:  "400.3.5.8",
+  sk_tata_usaha:      "400.3.5.8",
+  sk_bujang:          "400.3.5.8"
 };
 
 const MENGINGAT_UMUM = [
