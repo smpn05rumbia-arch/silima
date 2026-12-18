@@ -538,6 +538,7 @@ function renderBuilderPembagian(guruOpts){
     <div class="sk-sec-head">
       <b>Lampiran I — Pembagian Tugas Mengajar Guru (<span id="sk_tot_jam">0</span> JP)</b>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${window.ROSTER ? `<button type="button" class="btn sm" id="sk_m_roster" style="background:#059669">📅 Tarik Jadwal dari Roster</button>` : ""}
         ${S.guru.length ? `<button type="button" class="btn sec sm" id="sk_m_all">⬇ Muat Semua Data Guru</button>` : ""}
         <button type="button" class="btn sec sm" id="sk_m_add">+ Tambah Baris</button>
       </div>
@@ -646,6 +647,28 @@ function renderBuilderPembagian(guruOpts){
     });
   };
 
+  if($("#sk_m_roster")) $("#sk_m_roster").onclick = () => {
+    if(!window.ROSTER || !window.ROSTER.teachers.length){
+      toast("Data guru atau jadwal di Roster masih kosong.", true);
+      return;
+    }
+    const rows = window.ROSTER.getPembagianTugasRows(S.guru);
+    if(!rows.length){ toast("Tidak ada jadwal mengajar di Roster.", true); return; }
+    skDraft.mengajar = rows;
+    const dgTugas = S.guru.filter(g => g.tugas_tambahan);
+    if(dgTugas.length){
+      skDraft.tambahan = dgTugas.map(g => ({
+        nama: g.nama || "",
+        nip: g.nip || g.nuptk || "",
+        tugas: g.tugas_tambahan || "",
+        ekuiv: "",
+        ket: ""
+      }));
+    }
+    drawMengajar();
+    drawTambahan();
+    toast(`${rows.length} baris pembagian tugas ditarik otomatis dari Roster`);
+  };
   if($("#sk_m_all")) $("#sk_m_all").onclick = () => {
     if(!S.guru.length) return;
     skDraft.mengajar = S.guru.map(g => ({
