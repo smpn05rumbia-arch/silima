@@ -836,7 +836,7 @@ function buildSkDoc(record){
         ${row("Nama", p.nama, 175)}
         ${p.nip ? row("NIP / NUPTK", p.nip, 175) : ""}
         ${p.ttl ? row("Tempat, Tanggal Lahir", p.ttl, 175) : ""}
-        ${p.gol ? row("Pangkat / Golongan / Pend.", p.gol, 175) : ""}
+        ${p.gol ? row("Pangkat / Golongan", p.gol, 175) : ""}
         ${row("Jabatan / Tugas", p.jabatan, 175)}
         ${p.ket ? row("Keterangan / TMT", p.ket, 175) : ""}
       </table>`;
