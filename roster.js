@@ -306,6 +306,7 @@ function rosterApp() {
       this.workDays = parsed.workDays || 5;
       this.timeConfig = normalizeTimeConfig(parsed.timeConfig || {});
       this.schoolConfig = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SCHOOL_CONFIG)), parsed.schoolConfig || {});
+      this.presensiGuruOrder = Array.isArray(parsed.presensiGuruOrder) ? parsed.presensiGuruOrder.map(String) : null;
       this.ensureValidSelectedClass();
       this.recalculateConflicts();
       this.syncSchoolConfigToApp();
@@ -319,7 +320,8 @@ function rosterApp() {
         schedule: this.schedule,
         workDays: this.workDays,
         timeConfig: this.timeConfig,
-        schoolConfig: this.schoolConfig
+        schoolConfig: this.schoolConfig,
+        presensiGuruOrder: this.presensiGuruOrder || null
       };
     },
 
@@ -430,6 +432,7 @@ function rosterApp() {
       this.schedule = generateDefaultSchedule(this.rombelConfig);
       this.schoolConfig = JSON.parse(JSON.stringify(DEFAULT_SCHOOL_CONFIG));
       this.timeConfig = normalizeTimeConfig(DEFAULT_TIME_CONFIG);
+      this.presensiGuruOrder = null;
       this.recalculateConflicts();
     },
 
@@ -528,6 +531,18 @@ function rosterApp() {
     updateSchoolConfig(newCfg) {
       this.schoolConfig = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SCHOOL_CONFIG)), newCfg || {});
       this.saveData();
+    },
+
+    async setPresensiGuruOrder(ids) {
+      this.presensiGuruOrder = Array.isArray(ids) && ids.length ? ids.map(String) : null;
+      this.saveData();
+      if (this.unlocked && window.sb) {
+        if (this.pushTimer) {
+          clearTimeout(this.pushTimer);
+          this.pushTimer = null;
+        }
+        await this.pushRemote(true);
+      }
     },
 
     // ===== Time Engine =====

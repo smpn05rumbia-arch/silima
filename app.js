@@ -122,6 +122,7 @@ let SC = {};
 let S = { ok: 0, siswa: [], guru: [], set: { kode_surat: "UPT/SMPN.STP-5/RB" }, arsip: {} };
 let riwayat = [], suratTab = "buat";
 let NOMOR = {}, LIBUR_DB = {}, ASET = {}, riwayatTr = [];
+let ROSTER_PRESENSI_ORDER = null;
 let REKAP = [];
 let setTab = "sekolah";
 
@@ -288,6 +289,13 @@ async function boot() {
 
 function handleSignedOut() {
   S.ok = 0;
+  S.siswa = [];
+  S.guru = [];
+  SC = {};
+  ASET = {};
+  window.ASET = ASET;
+  ROSTER_PRESENSI_ORDER = null;
+  presTab = "guru";
   window.ROSTER?.clearLocalData();
   $("#app-shell").classList.add("hidden");
   $("#auth-screen").classList.remove("hidden");
@@ -834,7 +842,21 @@ async function suratCtx(force) {
     sb.from("silima_jenis_surat").select("*")
   ]);
   S.siswa = a.data || []; S.guru = b.data || [];
-  SC = c.data?.payload?.schoolConfig || SC || {};
+  const rosterPayload = c.data?.payload || {};
+  SC = rosterPayload.schoolConfig || SC || {};
+  ROSTER_PRESENSI_ORDER = Array.isArray(rosterPayload.presensiGuruOrder) ? rosterPayload.presensiGuruOrder.map(String) : null;
+  if (isAdmin() && ASET.urutan_presensi_guru) {
+    try {
+      const asetIds = JSON.parse(ASET.urutan_presensi_guru);
+      if (Array.isArray(asetIds) && asetIds.length) {
+        const norm = asetIds.map(String);
+        if (JSON.stringify(norm) !== JSON.stringify(ROSTER_PRESENSI_ORDER)) {
+          ROSTER_PRESENSI_ORDER = norm;
+          window.ROSTER?.setPresensiGuruOrder(norm);
+        }
+      }
+    } catch (_) {}
+  }
   if (d.data) S.set = d.data;
   if (ASET.kode_surat) S.set.kode_surat = ASET.kode_surat;
   S.arsip = Object.fromEntries((e.data || []).map(x => [x.kode, x.kode_arsip]));
@@ -1302,25 +1324,36 @@ function urutGuruDefault() {
   const isK = g => (kp && String(g.nip || "").trim() === kp) || (kn && (g.nama || "").trim().toLowerCase() === kn);
   return [...S.guru.filter(isK), ...S.guru.filter(g => !isK(g))];
 }
+function getUrutanGuruIds() {
+  if (ASET.urutan_presensi_guru) {
+    try {
+      const ids = JSON.parse(ASET.urutan_presensi_guru);
+      if (Array.isArray(ids) && ids.length) return ids.map(String);
+    } catch (_) {}
+  }
+  if (Array.isArray(ROSTER_PRESENSI_ORDER) && ROSTER_PRESENSI_ORDER.length) return ROSTER_PRESENSI_ORDER;
+  if (Array.isArray(window.ROSTER?.presensiGuruOrder) && window.ROSTER.presensiGuruOrder.length) {
+    return window.ROSTER.presensiGuruOrder.map(String);
+  }
+  return null;
+}
 function urutGuru() {
   const def = urutGuruDefault();
-  if (!ASET.urutan_presensi_guru) return def;
-  try {
-    const ids = JSON.parse(ASET.urutan_presensi_guru);
-    if (!Array.isArray(ids) || !ids.length) return def;
-    const map = new Map(def.map(g => [String(g.id), g]));
-    const hasil = [];
-    ids.forEach(id => { const sid = String(id); if (map.has(sid)) { hasil.push(map.get(sid)); map.delete(sid); } });
-    map.forEach(g => hasil.push(g));
-    return hasil;
-  } catch (e) { return def; }
+  const ids = getUrutanGuruIds();
+  if (!ids || !ids.length) return def;
+  const map = new Map(def.map(g => [String(g.id), g]));
+  const hasil = [];
+  ids.forEach(sid => { if (map.has(sid)) { hasil.push(map.get(sid)); map.delete(sid); } });
+  map.forEach(g => hasil.push(g));
+  return hasil;
 }
 
 async function presensiPage(tab) {
   if (tab) presTab = tab;
+  if (presTab === "urutan" && !canEdit()) presTab = "guru";
   const m = $("#main");
   m.innerHTML = `<div class="head"><h2>Presensi Bulanan</h2></div><div class="empty">Memuat...</div>`;
-  await suratCtx();
+  await suratCtx(true);
   m.innerHTML = `<div class="head"><h2>Presensi Bulanan</h2></div>
   <div class="tabs">
     <button class="tab ${presTab === "guru" ? "on" : ""}" data-pt="guru">👨‍🏫 Presensi Guru</button>
@@ -1439,13 +1472,24 @@ function renderUrutanGuru() {
   });
   if ($("#ur_reset")) $("#ur_reset").onclick = async () => {
     if (!confirm("Kembalikan urutan ke pengaturan awal?")) return;
-    try { await hapusAset("urutan_presensi_guru"); urutanDraft = urutGuruDefault().map(g => g.id); toast("Urutan direset"); renderUrutanGuru(); }
-    catch (err) { toast("Gagal mereset: " + err.message, true); }
+    try {
+      await hapusAset("urutan_presensi_guru");
+      ROSTER_PRESENSI_ORDER = null;
+      await window.ROSTER?.setPresensiGuruOrder(null);
+      urutanDraft = urutGuruDefault().map(g => g.id);
+      toast("Urutan direset");
+      renderUrutanGuru();
+    } catch (err) { toast("Gagal mereset: " + err.message, true); }
   };
   if ($("#ur_save")) $("#ur_save").onclick = async () => {
     const b = $("#ur_save"); b.disabled = true;
-    try { await simpanAset("urutan_presensi_guru", JSON.stringify(urutanDraft)); toast("Urutan presensi guru disimpan"); }
-    catch (err) { toast("Gagal menyimpan: " + err.message, true); }
+    try {
+      const norm = urutanDraft.map(String);
+      await simpanAset("urutan_presensi_guru", JSON.stringify(norm));
+      ROSTER_PRESENSI_ORDER = norm;
+      await window.ROSTER?.setPresensiGuruOrder(norm);
+      toast("Urutan presensi guru disimpan");
+    } catch (err) { toast("Gagal menyimpan: " + err.message, true); }
     b.disabled = false;
   };
 }
