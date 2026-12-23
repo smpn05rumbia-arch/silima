@@ -1655,7 +1655,7 @@ function ttdBox(pakai) {
   const ttdStyle = "position:absolute;height:145px;width:auto;max-width:none;object-fit:contain;mix-blend-mode:multiply;filter:contrast(2.2) brightness(.78);pointer-events:none;z-index:1";
   return `<div style="position:relative;height:82px;margin:4px 0;overflow:visible">${
     ttd ? `<img src="${esc(ttd)}" style="${ttdStyle};left:14px;top:-34px" alt=""><img src="${esc(ttd)}" style="${ttdStyle};left:14.8px;top:-33.4px;opacity:.85" alt="">` : ""}${
-    st ? `<img src="${esc(st)}" style="position:absolute;left:-38px;top:-32px;height:140px;width:auto;object-fit:contain;opacity:.88;mix-blend-mode:multiply;transform:rotate(-5deg);pointer-events:none;z-index:2" alt="">` : ""}</div>`;
+    st ? `<img src="${esc(st)}" style="position:absolute;left:-42px;top:-38px;height:4.2cm;width:auto;object-fit:contain;opacity:.88;mix-blend-mode:multiply;transform:rotate(-5deg);pointer-events:none;z-index:2" alt="">` : ""}</div>`;
 }
 window.ttdBox = ttdBox;
 
