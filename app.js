@@ -1652,9 +1652,9 @@ window.ttdMetaHtml = ttdMetaHtml;
 function ttdBox(pakai) {
   const ttd = pakai && ASET.ttd_kepsek, st = pakai && ASET.stempel;
   if (!ttd && !st) return `<div style="height:78px"></div>`;
-  return `<div style="position:relative;height:96px;margin:4px 0;overflow:visible">${
-    ttd ? `<img src="${esc(ttd)}" style="position:absolute;left:42px;top:2px;height:92px;max-width:210px;width:auto;object-fit:contain;mix-blend-mode:multiply;z-index:1" alt="">` : ""}${
-    st ? `<img src="${esc(st)}" style="position:absolute;left:-32px;top:-22px;height:140px;width:auto;object-fit:contain;opacity:.9;mix-blend-mode:multiply;z-index:2;pointer-events:none" alt="">` : ""}</div>`;
+  return `<div style="position:relative;height:82px;margin:4px 0;overflow:visible">${
+    ttd ? `<img src="${esc(ttd)}" style="position:absolute;left:24px;top:-18px;height:118px;max-width:260px;width:auto;object-fit:contain;mix-blend-mode:multiply;pointer-events:none;z-index:1" alt="">` : ""}${
+    st ? `<img src="${esc(st)}" style="position:absolute;left:-36px;top:-28px;height:138px;width:auto;object-fit:contain;opacity:.88;mix-blend-mode:multiply;transform:rotate(-5deg);pointer-events:none;z-index:2" alt="">` : ""}</div>`;
 }
 window.ttdBox = ttdBox;
 
