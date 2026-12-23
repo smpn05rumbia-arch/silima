@@ -881,13 +881,27 @@ function formatNomorLengkap(noUrut, jk, tglStr, extraKode = null) {
   return `${pad}/${arsip}/${S.set.kode_surat}/${ROM[d.getMonth()]}/${d.getFullYear()}`;
 }
 
+function extractNomorUrutSort(r) {
+  const n = Number(r?.nomor_urut);
+  if (!isNaN(n) && n > 0) return n;
+  const m = String(r?.nomor_lengkap || "").match(/\d+/);
+  return m ? Number(m[0]) : Number.MAX_SAFE_INTEGER;
+}
+function sortByNomorSurat(a, b) {
+  const na = extractNomorUrutSort(a);
+  const nb = extractNomorUrutSort(b);
+  if (na !== nb) return na - nb;
+  return String(a?.nomor_lengkap || "").localeCompare(String(b?.nomor_lengkap || ""), "id", { numeric: true });
+}
+window.sortByNomorSurat = sortByNomorSurat;
+
 async function suratPage(activeTab) {
   if (activeTab) suratTab = activeTab;
   const m = $("#main");
   m.innerHTML = `<div class="head"><h2>Persuratan</h2></div><div class="empty">Memuat...</div>`;
   await suratCtx();
   const { data } = await sb.from("silima_surat_log").select("*").order("created_at", { ascending: false }).limit(300);
-  riwayat = (data || []).filter(r => !String(r.jenis || "").startsWith("sk_"));
+  riwayat = (data || []).filter(r => !String(r.jenis || "").startsWith("sk_")).sort(sortByNomorSurat);
   m.innerHTML = `<div class="head"><h2>Persuratan</h2></div>
   <div class="tabs">
     <button class="tab ${suratTab === "buat" ? "on" : ""}" data-st="buat">✍️ Buat Surat</button>
@@ -976,7 +990,13 @@ function isiFormEditSurat(ed) {
         $("#skelas").onchange();
       }
     }
-    if ($("#sp1") && o.id) $("#sp1").value = o.id;
+    if ($("#sp1") && o.id) {
+      if ($("#skelas") && ![...$("#sp1").options].some(opt => opt.value === String(o.id))) {
+        $("#skelas").value = "";
+        $("#skelas").onchange();
+      }
+      $("#sp1").value = o.id;
+    }
     if (j.who === "siswa_lulus" && d.nilai) {
       $("#skl_mode").value = "nilai";
       $("#skl_nilai").hidden = false;
@@ -1206,7 +1226,9 @@ function renderTabRiwayat() {
     <div class="tw" id="rw"></div><div class="foot" id="rw_ft"></div></div>`;
   const drawRw = () => {
     const fj = $("#rf_jenis").value, fq = ($("#rf_q").value || "").toLowerCase();
-    const list = riwayat.filter(r => (!fj || r.jenis === fj) && (!fq || (r.nama_utama || "").toLowerCase().includes(fq) || (r.nomor_lengkap || "").toLowerCase().includes(fq)));
+    const list = riwayat
+      .filter(r => (!fj || r.jenis === fj) && (!fq || (r.nama_utama || "").toLowerCase().includes(fq) || (r.nomor_lengkap || "").toLowerCase().includes(fq)))
+      .sort(sortByNomorSurat);
     $("#rw").innerHTML = list.length
       ? `<table><thead><tr><th>Tanggal</th><th>Nomor Surat</th><th>Jenis Surat</th><th>Nama / Tujuan</th><th>Tempat TTD</th><th></th></tr></thead><tbody>${
           list.map(r => `<tr><td>${tglIndo(r.tanggal_surat)}</td><td><b>${esc(r.nomor_lengkap)}</b></td>
@@ -1661,7 +1683,8 @@ window.ttdBox = ttdBox;
 
 async function muatRiwayatTr() {
   const { data, error } = await sb.from("silima_transkrip_log").select("*").order("created_at", { ascending: false }).limit(200);
-  riwayatTr = data || []; drawRiwayatTr(error);
+  riwayatTr = (data || []).sort((a, b) => String(a?.nomor || "").localeCompare(String(b?.nomor || ""), "id", { numeric: true }));
+  drawRiwayatTr(error);
 }
 function drawRiwayatTr(err) {
   const box = $("#rt"); if (!box) return;

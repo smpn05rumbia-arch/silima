@@ -227,6 +227,7 @@ const SK_JENIS = {
 let skTab = "buat";
 let riwayatSk = [];
 let skDraft = null; // state form SK aktif
+let editingSk = null;
 
 const emptyMengajarRow = () => ({ nama:"", nip:"", gol:"", status:"", mapel:"", kelas:"VII, VIII, IX", jam:"24", ket:"" });
 const emptyTambahanRow = () => ({ nama:"", nip:"", tugas:"", ekuiv:"", ket:"" });
@@ -293,7 +294,7 @@ async function skPage(activeTab){
     m.innerHTML = `<div class="head"><h2>Pembuatan Surat Keputusan (SK)</h2></div><div class="note bad">Gagal memuat riwayat SK: ${esc(error.message)}</div>`;
     return;
   }
-  riwayatSk = data || [];
+  riwayatSk = (data || []).sort(window.sortByNomorSurat || ((a, b) => (Number(a.nomor_urut) || 0) - (Number(b.nomor_urut) || 0)));
   if(!skDraft) skDraft = buildInitialSkDraft("sk_pembagian_tugas");
 
   m.innerHTML = `<div class="head"><h2>Pembuatan Surat Keputusan (SK)</h2><span class="badge">Khusus Admin</span></div>
@@ -304,7 +305,7 @@ async function skPage(activeTab){
   </div>
   <div id="sk-body"></div>`;
 
-  document.querySelectorAll(".tab[data-skt]").forEach(b => b.onclick = () => skPage(b.dataset.skt));
+  document.querySelectorAll(".tab[data-skt]").forEach(b => b.onclick = () => { editingSk = null; skPage(b.dataset.skt); });
   if(skTab === "buat") renderSkTabBuat();
   else if(skTab === "nomor") renderSkTabNomor();
   else renderSkTabRiwayat();
@@ -313,14 +314,18 @@ async function skPage(activeTab){
 /* ---------- Tab: Buat SK ---------- */
 function renderSkTabBuat(){
   const d = skDraft, cfg = SK_JENIS[d.jenis];
-  const nextNo = getNextNomorUrut(d.jenis, d.tgl, riwayatSk);
+  const nextNo = editingSk ? editingSk.nomor_urut : getNextNomorUrut(d.jenis, d.tgl, riwayatSk);
   const guruOpts = `<option value="">-- Pilih dari Data Guru --</option>` + S.guru.map(g => `<option value="${g.id}">${esc(g.nama)}${g.nip ? " · " + esc(g.nip) : ""}</option>`).join("");
 
   $("#sk-body").innerHTML = `
   <div class="panel pad">
+    ${editingSk ? `<div class="note" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <span><b>Mode Edit SK:</b> Mengubah SK nomor <b>${esc(editingSk.nomor_lengkap)}</b></span>
+      <button type="button" class="btn sec sm" id="sk_cancel_edit">✕ Batal Edit</button>
+    </div>` : ""}
     <div class="grid">
       <div><label>Jenis SK Sekolah *</label>
-        <select id="sk_jenis">${Object.entries(SK_JENIS).map(([k, v]) => `<option value="${k}" ${d.jenis === k ? "selected" : ""}>${esc(v.n)}</option>`).join("")}</select>
+        <select id="sk_jenis" ${editingSk ? "disabled" : ""}>${Object.entries(SK_JENIS).map(([k, v]) => `<option value="${k}" ${d.jenis === k ? "selected" : ""}>${esc(v.n)}</option>`).join("")}</select>
       </div>
       <div><label>Tanggal Penetapan *</label><input id="sk_tgl" type="date" value="${esc(d.tgl)}"></div>
       <div><label>Nomor Urut SK (otomatis, dapat diubah) *</label><input id="sk_no" type="number" min="1" value="${nextNo}"></div>
@@ -390,8 +395,9 @@ function renderSkTabBuat(){
 
     <div class="err" id="sk_err"></div>
     <div class="row">
+      ${editingSk ? `<button type="button" class="btn sec" id="sk_cancel_btn">Batal</button>` : ""}
       <button type="button" class="btn sec" id="sk_preview_only">👁️ Pratinjau Tanpa Simpan</button>
-      <button type="button" class="btn" id="sk_save">💾 Simpan ke Riwayat &amp; Cetak SK</button>
+      <button type="button" class="btn" id="sk_save">${editingSk ? "💾 Simpan Perubahan &amp; Cetak SK" : "💾 Simpan ke Riwayat &amp; Cetak SK"}</button>
     </div>
   </div>`;
 
@@ -410,8 +416,13 @@ function renderSkTabBuat(){
     skDraft = buildInitialSkDraft($("#sk_jenis").value);
     renderSkTabBuat();
   };
-  $("#sk_tgl").onchange = () => { d.tgl = $("#sk_tgl").value; syncNo(); };
+  $("#sk_tgl").onchange = () => { d.tgl = $("#sk_tgl").value; if(!editingSk) syncNo(); else updatePrev(); };
   $("#sk_no").oninput = updatePrev;
+  if(editingSk){
+    const cancelSkEdit = () => { editingSk = null; skDraft = buildInitialSkDraft("sk_pembagian_tugas"); skPage("riwayat"); };
+    $("#sk_cancel_edit").onclick = cancelSkEdit;
+    $("#sk_cancel_btn").onclick = cancelSkEdit;
+  }
   $("#sk_use_custom").onchange = () => {
     d.use_custom_no = $("#sk_use_custom").checked;
     $("#sk_custom_wrap").hidden = !d.use_custom_no;
@@ -782,8 +793,10 @@ async function simpanDanCetakSk(){
 
   $("#sk_save").disabled = true;
   if(!d.use_custom_no){
-    const dup = await sb.from("silima_surat_log").select("nomor_lengkap").eq("jenis", jk).eq("nomor_urut", noUrut)
-      .gte("tanggal_surat", `${yr}-01-01`).lte("tanggal_surat", `${yr}-12-31`).limit(1);
+    let dupQ = sb.from("silima_surat_log").select("nomor_lengkap").eq("jenis", jk).eq("nomor_urut", noUrut)
+      .gte("tanggal_surat", `${yr}-01-01`).lte("tanggal_surat", `${yr}-12-31`);
+    if(editingSk) dupQ = dupQ.neq("id", editingSk.id);
+    const dup = await dupQ.limit(1);
     if(dup.data?.length){
       $("#sk_save").disabled = false;
       E.textContent = `Nomor urut ${noUrut} sudah dipakai (${dup.data[0].nomor_lengkap}). Gunakan nomor berikutnya.`;
@@ -791,14 +804,35 @@ async function simpanDanCetakSk(){
     }
   }
 
-  const res = await sb.from("silima_surat_log").insert({
+  const payload = {
     jenis: jk,
     nomor_urut: noUrut,
     nomor_lengkap,
     tanggal_surat: d.tgl,
     nama_utama,
     detail: d
-  });
+  };
+
+  if(editingSk){
+    const res = await sb.from("silima_surat_log").update(payload).eq("id", editingSk.id).select();
+    $("#sk_save").disabled = false;
+    if(res.error){
+      E.textContent = res.error.message || "Gagal menyimpan perubahan SK.";
+      return;
+    }
+    if(!res.data?.length){
+      E.textContent = "Perubahan tidak tersimpan: periksa izin edit di database.";
+      return;
+    }
+    editingSk = null;
+    skDraft = buildInitialSkDraft(jk);
+    toast("Perubahan SK disimpan: " + nomor_lengkap);
+    showDoc(buildSkDoc(built), {size:"215mm 330mm", margin:"12mm 18mm"});
+    skPage("riwayat");
+    return;
+  }
+
+  const res = await sb.from("silima_surat_log").insert(payload);
   $("#sk_save").disabled = false;
 
   if(res.error){
@@ -1008,7 +1042,10 @@ function renderSkTabRiwayat(){
 
   const draw = () => {
     const fj = $("#skr_jenis").value, fq = ($("#skr_q").value || "").toLowerCase();
-    const list = riwayatSk.filter(r => (!fj || r.jenis === fj) && (!fq || (r.nama_utama || "").toLowerCase().includes(fq) || (r.nomor_lengkap || "").toLowerCase().includes(fq) || (r.detail?.tentang || "").toLowerCase().includes(fq)));
+    const sorter = window.sortByNomorSurat || ((a, b) => (Number(a.nomor_urut) || 0) - (Number(b.nomor_urut) || 0));
+    const list = riwayatSk
+      .filter(r => (!fj || r.jenis === fj) && (!fq || (r.nama_utama || "").toLowerCase().includes(fq) || (r.nomor_lengkap || "").toLowerCase().includes(fq) || (r.detail?.tentang || "").toLowerCase().includes(fq)))
+      .sort(sorter);
     $("#sk_rw").innerHTML = list.length
       ? `<table><thead><tr><th>Tanggal</th><th>Nomor SK</th><th>Jenis SK</th><th>Penerima / Keterangan</th><th></th></tr></thead><tbody>${
           list.map(r => `<tr>
@@ -1018,7 +1055,8 @@ function renderSkTabRiwayat(){
             <td>${esc(r.nama_utama)}</td>
             <td class="act">
               <button class="btn sec sm" data-sk-act="cetak" data-id="${esc(r.id)}">🖨️ Cetak Ulang</button>
-              <button class="btn sec sm" data-sk-act="salin" data-id="${esc(r.id)}">✏️ Muat ke Form</button>
+              <button class="btn sec sm" data-sk-act="edit" data-id="${esc(r.id)}">✏️ Edit</button>
+              <button class="btn sec sm" data-sk-act="salin" data-id="${esc(r.id)}">📋 Salin</button>
               <button class="btn sec sm" style="color:var(--bad)" data-sk-act="hapus" data-id="${esc(r.id)}">Hapus</button>
             </td>
           </tr>`).join("")
@@ -1033,12 +1071,15 @@ function renderSkTabRiwayat(){
     if(!r) return;
     if(b.dataset.skAct === "cetak"){
       showDoc(buildSkDoc(r), {size:"215mm 330mm", margin:"12mm 18mm"});
-    } else if(b.dataset.skAct === "salin"){
+    } else if(b.dataset.skAct === "edit" || b.dataset.skAct === "salin"){
+      const isEdit = b.dataset.skAct === "edit";
       const dt = r.detail || {};
+      editingSk = isEdit ? r : null;
       skDraft = {
         ...buildInitialSkDraft(r.jenis),
         ...dt,
         jenis: r.jenis,
+        tgl: r.tanggal_surat || dt.tgl || hariIni(),
         menimbang: Array.isArray(dt.menimbang) ? dt.menimbang.join("\n") : (dt.menimbang || ""),
         mengingat: Array.isArray(dt.mengingat) ? dt.mengingat.join("\n") : (dt.mengingat || ""),
         tembusan: Array.isArray(dt.tembusan) ? dt.tembusan.join("\n") : (dt.tembusan || ""),
@@ -1046,7 +1087,7 @@ function renderSkTabRiwayat(){
         mengajar: Array.isArray(dt.mengajar) && dt.mengajar.length ? JSON.parse(JSON.stringify(dt.mengajar)) : [],
         tambahan: Array.isArray(dt.tambahan) && dt.tambahan.length ? JSON.parse(JSON.stringify(dt.tambahan)) : []
       };
-      toast("Data SK dimuat ke formulir");
+      toast(isEdit ? "Mode edit SK: " + r.nomor_lengkap : "Data SK disalin ke formulir baru");
       skPage("buat");
     } else if(b.dataset.skAct === "hapus"){
       if(!confirm(`Hapus riwayat SK nomor "${r.nomor_lengkap}"?`)) return;
