@@ -853,15 +853,13 @@ function buildSkDoc(record){
     </table>`;
   };
 
+  const jabTtd = d.ttd_role === "plt" ? "Plt. Kepala Sekolah" : d.ttd_role === "plh" ? "Plh. Kepala Sekolah" : "Kepala Sekolah";
   const ttdBlock = () => `
     <div class="sk-ttd-wrap">
       <div class="sk-ttd-box">
-        <table>
-          <tr><td style="width:92px">Ditetapkan di</td><td style="width:10px">:</td><td>${esc(d.tmpt || "Sarroanging")}</td></tr>
-          <tr><td>Pada tanggal</td><td>:</td><td>${tglIndo(d.tgl)}</td></tr>
-        </table>
+        ${ttdMetaHtml(d.tmpt || "Sarroanging", tglIndo(d.tgl))}
         <div class="sk-ttd-nama">
-          ${esc(kepFull)},
+          ${esc(jabTtd)}
           ${d.ttd_digital ? ttdBox(true) : `<div style="height:68px"></div>`}
           <b><u>${esc(s.kep)}</u></b>${s.nip ? `<br>NIP. ${esc(s.nip)}` : ""}
         </div>

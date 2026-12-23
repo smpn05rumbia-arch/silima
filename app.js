@@ -1285,7 +1285,7 @@ async function preview(r) {
   const dok = DOK[jk](d, d.orang, h);
   const jabTtd = d.ttd_role === "plt" ? "Plt. Kepala Sekolah" : d.ttd_role === "plh" ? "Plh. Kepala Sekolah" : "Kepala Sekolah";
   showDoc(`${kopHtml()}<div class="${dok.ringkas ? "ringkas" : ""}"><h3 class="jd">${dok.judul}</h3><div class="no">Nomor: ${esc(r.nomor_lengkap)}</div>${dok.isi}
-    <div class="ttdrow"><div class="ttd">${esc(d.tmpt || "Sarroanging")}, ${tglIndo(d.tgl)}<br>Mengetahui,<br>${jabTtd}${ttdBox(d.ttd_digital)}<b><u>${esc(s.kep)}</u></b>${s.nip ? `<br>NIP. ${esc(s.nip)}` : ""}</div></div></div>`);
+    <div class="ttdrow"><div class="ttd">${ttdMetaHtml(d.tmpt || "Sarroanging", tglIndo(d.tgl))}Mengetahui,<br>${jabTtd}${ttdBox(d.ttd_digital)}<b><u>${esc(s.kep)}</u></b>${s.nip ? `<br>NIP. ${esc(s.nip)}` : ""}</div></div></div>`);
 }
 
 /* ---------- 10. Transkrip Nilai ---------- */
@@ -1367,7 +1367,7 @@ function transkripDoc(d) {
     `<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px;page-break-inside:avoid">
        <div style="display:flex;align-items:flex-start;gap:28px;margin-left:auto">
          <div class="foto">Pas Foto<br>3 x 4</div>
-         <div style="width:290px;text-align:center">${esc(d.tempat)}, ${tglIndo(d.tgl_tetap)}<br>Mengetahui,<br>Kepala Sekolah${ttdBox(d.ttd_digital)}<b><u>${esc(d.kepala)}</u></b>${d.nip ? `<br>NIP. ${esc(d.nip)}` : ""}</div>
+         <div style="width:270px;text-align:left">${ttdMetaHtml(d.tempat || "Sarroanging", tglIndo(d.tgl_tetap))}Mengetahui,<br>Kepala Sekolah${ttdBox(d.ttd_digital)}<b><u>${esc(d.kepala)}</u></b>${d.nip ? `<br>NIP. ${esc(d.nip)}` : ""}</div>
        </div>
      </div>`;
 }
@@ -1644,12 +1644,17 @@ async function muatPengaturan() {
   window.ASET = ASET;
 }
 
+function ttdMetaHtml(tempat, tanggal) {
+  return `<table class="ttd-meta"><tr><td>Ditetapkan di</td><td>:</td><td>${esc(tempat)}</td></tr><tr class="ttd-meta-line"><td>Pada Tanggal</td><td>:</td><td>${esc(tanggal)}</td></tr></table>`;
+}
+window.ttdMetaHtml = ttdMetaHtml;
+
 function ttdBox(pakai) {
   const ttd = pakai && ASET.ttd_kepsek, st = pakai && ASET.stempel;
   if (!ttd && !st) return `<div style="height:78px"></div>`;
-  return `<div style="margin:2px 0"><div style="position:relative;display:inline-block;width:248px;height:106px;vertical-align:middle">${
-    ttd ? `<img src="${esc(ttd)}" style="position:absolute;left:56px;top:2px;height:100px;max-width:188px;width:auto;object-fit:contain;mix-blend-mode:multiply;z-index:1" alt="">` : ""}${
-    st ? `<img src="${esc(st)}" style="position:absolute;left:12px;top:10px;height:86px;width:auto;object-fit:contain;opacity:.88;mix-blend-mode:multiply;z-index:2" alt="">` : ""}</div></div>`;
+  return `<div style="position:relative;height:96px;margin:4px 0;overflow:visible">${
+    ttd ? `<img src="${esc(ttd)}" style="position:absolute;left:42px;top:2px;height:92px;max-width:210px;width:auto;object-fit:contain;mix-blend-mode:multiply;z-index:1" alt="">` : ""}${
+    st ? `<img src="${esc(st)}" style="position:absolute;left:-32px;top:-22px;height:140px;width:auto;object-fit:contain;opacity:.9;mix-blend-mode:multiply;z-index:2;pointer-events:none" alt="">` : ""}</div>`;
 }
 window.ttdBox = ttdBox;
 
