@@ -1332,7 +1332,7 @@ function rosterApp() {
         ? window.ttdBox(true)
         : `<div style="height:56px"></div>`;
       return `<div class="rp-ttd-row"><div class="rp-ttd-box">
-        <div>Kepala ${this.esc(s.schoolName)},</div>
+        <div>Mengetahui,<br>Kepala Sekolah</div>
         ${dig}
         <div><b><u>${this.esc(s.principalName)}</u></b>${s.principalNip ? `<br>NIP. ${this.esc(s.principalNip)}` : ''}</div>
       </div></div>`;

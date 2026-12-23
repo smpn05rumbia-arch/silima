@@ -120,7 +120,7 @@ let activePage = "beranda";
 let cur = null;
 let SC = {};
 let S = { ok: 0, siswa: [], guru: [], set: { kode_surat: "UPT/SMPN.STP-5/RB" }, arsip: {} };
-let riwayat = [], suratTab = "buat";
+let riwayat = [], suratTab = "buat", editingSurat = null;
 let NOMOR = {}, LIBUR_DB = {}, ASET = {}, riwayatTr = [];
 let ROSTER_PRESENSI_ORDER = null;
 let REKAP = [];
@@ -894,36 +894,98 @@ async function suratPage(activeTab) {
     <button class="tab ${suratTab === "nomor" ? "on" : ""}" data-st="nomor">🔢 Atur Nomor Urut</button>
     <button class="tab ${suratTab === "riwayat" ? "on" : ""}" data-st="riwayat">🗂️ Riwayat Surat (${riwayat.length})</button>
   </div><div id="surat-body"></div>`;
-  document.querySelectorAll(".tab[data-st]").forEach(b => b.onclick = () => suratPage(b.dataset.st));
+  document.querySelectorAll(".tab[data-st]").forEach(b => b.onclick = () => { editingSurat = null; suratPage(b.dataset.st); });
   if (suratTab === "buat") renderTabBuat();
   else if (suratTab === "nomor") renderTabNomor();
   else renderTabRiwayat();
 }
 
 function renderTabBuat() {
+  const ed = editingSurat, edDet = ed?.detail || {};
   $("#surat-body").innerHTML = `
   <div class="panel pad">
+    ${ed ? `<div class="note" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <span><b>Mode Edit Surat:</b> Mengubah surat nomor <b>${esc(ed.nomor_lengkap)}</b></span>
+      <button type="button" class="btn sec sm" id="scancel_edit">✕ Batal Edit</button>
+    </div>` : ""}
     <div class="grid">
-      <div><label>Jenis Surat *</label><select id="sj">${Object.entries(JENIS).map(([k, v]) => `<option value="${k}">${v.n}</option>`).join("")}</select></div>
-      <div><label>Tanggal Surat *</label><input id="st" type="date" value="${hariIni()}"></div>
+      <div><label>Jenis Surat *</label><select id="sj" ${ed ? "disabled" : ""}>${Object.entries(JENIS).map(([k, v]) => `<option value="${k}">${v.n}</option>`).join("")}</select></div>
+      <div><label>Tanggal Surat *</label><input id="st" type="date" value="${ed ? esc(ed.tanggal_surat) : hariIni()}"></div>
       <div><label>Nomor Urut Surat (otomatis, dapat diubah) *</label><input id="sno" type="number" min="1"></div>
       <div><label>Pratinjau Nomor Lengkap</label><div class="preview-no" id="sprev">-</div></div>
-      <div><label>Tempat Ditandatangani *</label><input id="stmpt" type="text" placeholder="Contoh: Sarroanging / Rumbia" value="${esc(lsGet("silima_last_tempat"))}"></div>
+      <div><label>Tempat Ditandatangani *</label><input id="stmpt" type="text" placeholder="Contoh: Sarroanging / Rumbia" value="${esc(ed ? (edDet.tmpt || "") : lsGet("silima_last_tempat"))}"></div>
       <div><label>Status Penandatangan</label><select id="sttd_role"><option value="definitif">Kepala Sekolah</option><option value="plt">Plt. Kepala Sekolah</option><option value="plh">Plh. Kepala Sekolah</option></select></div>
       ${(ASET.ttd_kepsek || ASET.stempel) ? `<div class="full"><label style="display:flex;gap:8px;align-items:center;font-weight:500;color:var(--tx);cursor:pointer;margin-top:14px"><input type="checkbox" id="sdig">Sertakan tanda tangan digital &amp; stempel Kepala Sekolah pada surat ini</label></div>` : ""}
       <div class="full" id="sw"></div>
     </div>
     <div class="grid" id="sx"></div>
     <div class="err" id="se"></div>
-    <div class="row"><button class="btn" id="sbtn">🖨️ Buat &amp; Pratinjau Surat</button></div>
+    <div class="row">
+      ${ed ? `<button type="button" class="btn sec" id="scancel_btn">Batal</button>` : ""}
+      <button class="btn" id="sbtn">${ed ? "💾 Simpan Perubahan &amp; Pratinjau" : "🖨️ Buat &amp; Pratinjau Surat"}</button>
+    </div>
   </div>`;
   const updatePreviewNo = () => { $("#sprev").textContent = formatNomorLengkap($("#sno").value, $("#sj").value, $("#st").value); };
   const syncNomor = () => { $("#sno").value = getNextNomorUrut($("#sj").value, $("#st").value); updatePreviewNo(); };
   $("#sj").onchange = () => { syncNomor(); suratForm(); };
-  $("#st").onchange = syncNomor;
+  $("#st").onchange = () => { if (!editingSurat) syncNomor(); else updatePreviewNo(); };
   $("#sno").oninput = updatePreviewNo;
   $("#sbtn").onclick = buatSurat;
-  syncNomor(); suratForm();
+  if (ed) {
+    const cancelEdit = () => { editingSurat = null; suratPage("riwayat"); };
+    $("#scancel_edit").onclick = cancelEdit;
+    $("#scancel_btn").onclick = cancelEdit;
+    $("#sj").value = ed.jenis;
+    $("#sno").value = ed.nomor_urut;
+    $("#sttd_role").value = edDet.ttd_role || "definitif";
+    if ($("#sdig")) $("#sdig").checked = !!edDet.ttd_digital;
+    updatePreviewNo();
+    suratForm();
+    isiFormEditSurat(ed);
+  } else {
+    syncNomor(); suratForm();
+  }
+}
+
+function isiFormEditSurat(ed) {
+  const j = JENIS[ed.jenis], d = ed.detail || {};
+  if (!j) return;
+  if (j.who === "guru*") {
+    const ids = new Set((d.orang || []).map(o => String(o.id)));
+    const names = new Set((d.orang || []).map(o => (o.nama || "").toLowerCase()));
+    document.querySelectorAll("#sw input[type='checkbox']").forEach(cb => {
+      const g = S.guru.find(x => String(x.id) === String(cb.value));
+      cb.checked = ids.has(String(cb.value)) || (g && names.has((g.nama || "").toLowerCase()));
+    });
+  } else if (j.who === "siswa_masuk") {
+    const o = d.orang || {};
+    $("#sm_nama").value = o.nama || "";
+    $("#sm_nisn").value = o.nisn || "";
+    $("#sm_tmplahir").value = o.tempat_lahir || "";
+    $("#sm_tgllahir").value = o.tanggal_lahir || "";
+    if (o.jk) $("#sm_jk").value = o.jk;
+    if (o.kelas) $("#sm_kelas").value = o.kelas;
+    $("#sm_asal").value = o.sekolah_asal || "";
+    $("#sm_ortu").value = o.nama_ortu || "";
+    $("#sm_alasan").value = o.alasan || "";
+  } else {
+    const o = d.orang || {};
+    if (j.who === "siswa" || j.who === "siswa_lulus") {
+      if ($("#skelas")) {
+        $("#skelas").value = o.kelas && [...$("#skelas").options].some(opt => opt.value === o.kelas) ? o.kelas : "";
+        $("#skelas").onchange();
+      }
+    }
+    if ($("#sp1") && o.id) $("#sp1").value = o.id;
+    if (j.who === "siswa_lulus" && d.nilai) {
+      $("#skl_mode").value = "nilai";
+      $("#skl_nilai").hidden = false;
+      isiNilai("sn", d.nilai);
+    }
+  }
+  document.querySelectorAll("[data-s]").forEach(inp => {
+    if (d[inp.dataset.s] !== undefined) inp.value = d[inp.dataset.s];
+  });
 }
 
 function siswaPickerHtml() {
@@ -1066,11 +1128,27 @@ async function buatSurat() {
   d.ttd_digital = !!$("#sdig")?.checked;
 
   $("#sbtn").disabled = true;
-  const dup = await sb.from("silima_surat_log").select("nomor_lengkap").eq("jenis", jk).eq("nomor_urut", noUrut)
-    .gte("tanggal_surat", `${yr}-01-01`).lte("tanggal_surat", `${yr}-12-31`).limit(1);
+  let dupQ = sb.from("silima_surat_log").select("nomor_lengkap").eq("jenis", jk).eq("nomor_urut", noUrut)
+    .gte("tanggal_surat", `${yr}-01-01`).lte("tanggal_surat", `${yr}-12-31`);
+  if (editingSurat) dupQ = dupQ.neq("id", editingSurat.id);
+  const dup = await dupQ.limit(1);
   if (dup.data?.length) { $("#sbtn").disabled = false; E.textContent = `Nomor urut ${noUrut} sudah dipakai (${dup.data[0].nomor_lengkap}).`; return; }
 
-  const res = await sb.from("silima_surat_log").insert({ jenis: jk, nomor_urut: noUrut, nomor_lengkap: nomor, tanggal_surat: tgl, nama_utama: nama, detail: d });
+  const payload = { jenis: jk, nomor_urut: noUrut, nomor_lengkap: nomor, tanggal_surat: tgl, nama_utama: nama, detail: d };
+  if (editingSurat) {
+    const res = await sb.from("silima_surat_log").update(payload).eq("id", editingSurat.id).select();
+    $("#sbtn").disabled = false;
+    if (res.error) { E.textContent = res.error.message; return; }
+    if (!res.data?.length) { E.textContent = "Perubahan tidak tersimpan: periksa izin edit di database."; return; }
+    const editedId = editingSurat.id;
+    editingSurat = null;
+    toast("Perubahan surat disimpan: " + nomor);
+    preview({ id: editedId, jenis: jk, nomor_lengkap: nomor, detail: d });
+    suratPage("riwayat");
+    return;
+  }
+
+  const res = await sb.from("silima_surat_log").insert(payload);
   $("#sbtn").disabled = false;
   if (res.error) { E.textContent = res.error.message; return; }
 
@@ -1135,12 +1213,19 @@ function renderTabRiwayat() {
             <td><span class="badge brand">${esc(JENIS[r.jenis]?.n || r.jenis)}</span>${r.detail?.nilai ? ' <span class="badge ok">+ nilai</span>' : ""}</td>
             <td>${esc(r.nama_utama)}</td><td>${esc(r.detail?.tmpt || "-")}</td>
             <td class="act"><button class="btn sec sm" onclick="preview(riwayat.find(x=>x.id==='${r.id}'))">🖨️ Cetak Ulang</button>
-              ${canEdit() ? `<button class="btn danger sm" onclick="hapusSurat('${r.id}')">Hapus</button>` : ""}</td></tr>`).join("")
+              ${canEdit() ? `<button class="btn sec sm" onclick="editSurat('${r.id}')">✏️ Edit</button><button class="btn danger sm" onclick="hapusSurat('${r.id}')">Hapus</button>` : ""}</td></tr>`).join("")
         }</tbody></table>`
       : `<div class="empty">Tidak ada riwayat surat yang cocok.</div>`;
     $("#rw_ft").textContent = `Menampilkan ${list.length} dari ${riwayat.length} surat`;
   };
   $("#rf_jenis").onchange = drawRw; $("#rf_q").oninput = drawRw; drawRw();
+}
+
+function editSurat(id) {
+  const r = riwayat.find(x => x.id === id);
+  if (!r) return;
+  editingSurat = r;
+  suratPage("buat");
 }
 
 async function hapusSurat(id) {
@@ -1198,8 +1283,9 @@ async function preview(r) {
     tutup: `<p>Demikian surat keterangan ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.</p>`
   };
   const dok = DOK[jk](d, d.orang, h);
+  const jabTtd = d.ttd_role === "plt" ? "Plt. Kepala Sekolah" : d.ttd_role === "plh" ? "Plh. Kepala Sekolah" : "Kepala Sekolah";
   showDoc(`${kopHtml()}<div class="${dok.ringkas ? "ringkas" : ""}"><h3 class="jd">${dok.judul}</h3><div class="no">Nomor: ${esc(r.nomor_lengkap)}</div>${dok.isi}
-    <div class="ttdrow"><div class="ttd">${esc(d.tmpt || "Sarroanging")}, ${tglIndo(d.tgl)}<br>${pre}${s.sk}${ttdBox(d.ttd_digital)}<b><u>${esc(s.kep)}</u></b>${s.nip ? `<br>NIP. ${esc(s.nip)}` : ""}</div></div></div>`);
+    <div class="ttdrow"><div class="ttd">${esc(d.tmpt || "Sarroanging")}, ${tglIndo(d.tgl)}<br>Mengetahui,<br>${jabTtd}${ttdBox(d.ttd_digital)}<b><u>${esc(s.kep)}</u></b>${s.nip ? `<br>NIP. ${esc(s.nip)}` : ""}</div></div></div>`);
 }
 
 /* ---------- 10. Transkrip Nilai ---------- */
@@ -1281,7 +1367,7 @@ function transkripDoc(d) {
     `<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px;page-break-inside:avoid">
        <div style="display:flex;align-items:flex-start;gap:28px;margin-left:auto">
          <div class="foto">Pas Foto<br>3 x 4</div>
-         <div style="width:290px;text-align:center">${esc(d.tempat)}, ${tglIndo(d.tgl_tetap)}<br>Kepala Sekolah,${ttdBox(d.ttd_digital)}<b><u>${esc(d.kepala)}</u></b>${d.nip ? `<br>NIP. ${esc(d.nip)}` : ""}</div>
+         <div style="width:290px;text-align:center">${esc(d.tempat)}, ${tglIndo(d.tgl_tetap)}<br>Mengetahui,<br>Kepala Sekolah${ttdBox(d.ttd_digital)}<b><u>${esc(d.kepala)}</u></b>${d.nip ? `<br>NIP. ${esc(d.nip)}` : ""}</div>
        </div>
      </div>`;
 }
@@ -1560,9 +1646,10 @@ async function muatPengaturan() {
 
 function ttdBox(pakai) {
   const ttd = pakai && ASET.ttd_kepsek, st = pakai && ASET.stempel;
-  return `<div style="position:relative;height:92px">${
-    st ? `<img src="${esc(st)}" style="position:absolute;left:8px;top:2px;height:84px;opacity:.88;mix-blend-mode:multiply" alt="">` : ""}${
-    ttd ? `<img src="${esc(ttd)}" style="position:absolute;left:105px;top:6px;height:78px;mix-blend-mode:multiply" alt="">` : ""}</div>`;
+  if (!ttd && !st) return `<div style="height:78px"></div>`;
+  return `<div style="margin:2px 0"><div style="position:relative;display:inline-block;width:248px;height:106px;vertical-align:middle">${
+    ttd ? `<img src="${esc(ttd)}" style="position:absolute;left:56px;top:2px;height:100px;max-width:188px;width:auto;object-fit:contain;mix-blend-mode:multiply;z-index:1" alt="">` : ""}${
+    st ? `<img src="${esc(st)}" style="position:absolute;left:12px;top:10px;height:86px;width:auto;object-fit:contain;opacity:.88;mix-blend-mode:multiply;z-index:2" alt="">` : ""}</div></div>`;
 }
 window.ttdBox = ttdBox;
 

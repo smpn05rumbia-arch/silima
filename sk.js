@@ -6,16 +6,16 @@
 
 const KODE_SK_DEFAULT = {
   sk_pembagian_tugas: "400.3.5.8",
-  sk_non_asn:         "400.3.5.8",
+  sk_non_asn:         "800.1.2.5",
   sk_kalab_ipa:       "400.3.5.8",
   sk_kalab_pai:       "400.3.5.8",
   sk_perpus:          "400.3.5.8",
   sk_waka_kur:        "400.3.5.8",
   sk_waka_sarpras:    "400.3.5.8",
   sk_waka_kesiswaan:  "400.3.5.8",
-  sk_pembina_ekskul:  "400.3.5.8",
-  sk_tata_usaha:      "400.3.5.8",
-  sk_bujang:          "400.3.5.8"
+  sk_pembina_ekskul:  "400.3.5.6",
+  sk_tata_usaha:      "800.1.11.1",
+  sk_bujang:          "800.1.11.1"
 };
 
 const MENGINGAT_UMUM = [
@@ -834,11 +834,11 @@ function buildSkDoc(record){
       const p = ps[0];
       return `<table class="sk-bio">
         ${row("Nama", p.nama, 175)}
-        ${p.nip ? row("NIP", p.nip, 175) : ""}
+        ${p.nip ? row("NIP / NUPTK", p.nip, 175) : ""}
         ${p.ttl ? row("Tempat, Tanggal Lahir", p.ttl, 175) : ""}
-        ${p.gol ? row("Pangkat / Golongan", p.gol, 175) : ""}
+        ${p.gol ? row("Pangkat / Golongan / Pend.", p.gol, 175) : ""}
         ${row("Jabatan / Tugas", p.jabatan, 175)}
-        ${p.ket ? row("Tanggal Mulai Tugas", p.ket, 175) : ""}
+        ${p.ket ? row("Keterangan / TMT", p.ket, 175) : ""}
       </table>`;
     }
     return `<table class="sk-tbl">
@@ -886,7 +886,7 @@ function buildSkDoc(record){
       ${lampHead("I")}
       <div class="sk-lamp-judul">PEMBAGIAN TUGAS GURU DALAM KEGIATAN PROSES BELAJAR MENGAJAR<br>SEMESTER ${esc((d.semester || "").toUpperCase())} TAHUN PELAJARAN ${esc(d.ta)}</div>
       <table class="sk-tbl">
-        <thead><tr><th style="width:32px">No</th><th>Nama / NIP</th><th>Pangkat / Kepegawaian</th><th>Mata Pelajaran</th><th style="width:78px">Kelas</th><th style="width:52px">Jml Jam</th><th>Ket</th></tr></thead>
+        <thead><tr><th style="width:32px">No</th><th>Nama / NIP</th><th>Pangkat / Status</th><th>Mata Pelajaran</th><th style="width:78px">Kelas</th><th style="width:52px">Jml Jam</th><th>Ket</th></tr></thead>
         <tbody>${mj.map((r, i) => `<tr>
           <td style="text-align:center">${i + 1}</td>
           <td><b>${esc(r.nama)}</b>${r.nip ? `<br><span style="font-size:9pt">NIP. ${esc(r.nip)}</span>` : ""}</td>
