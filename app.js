@@ -583,7 +583,7 @@ async function dataPage(key, keep) {
     <span class="badge brand">Total: ${cur.rows.length}</span>
     <span class="badge">L: ${totalL} · P: ${totalP}</span>
     <button class="btn sec" id="exp">⬇ Ekspor CSV</button>
-    ${canEdit() ? `<label class="btn sec" style="margin:0;cursor:pointer">⬆ Impor CSV<input type="file" id="imp" accept=".csv" hidden></label><button class="btn" id="add">+ Tambah ${key === "siswa" ? "Siswa" : "Guru"}</button>` : ""}
+    ${canEdit() ? `<button class="btn sec" id="lontara">🔄 Ambil dari LONTARA</button><label class="btn sec" style="margin:0;cursor:pointer">⬆ Impor CSV<input type="file" id="imp" accept=".csv" hidden></label><button class="btn" id="add">+ Tambah ${key === "siswa" ? "Siswa" : "Guru"}</button>` : ""}
   </div>
   <div class="panel">
     <div class="tools">
@@ -601,6 +601,7 @@ async function dataPage(key, keep) {
   if ($("#sync-to-roster")) $("#sync-to-roster").onclick = () => window.ROSTER?.syncTeachersFromSilima();
   if (canEdit()) {
     $("#add").onclick = () => bukaForm();
+    $("#lontara").onclick = () => ambilLontara(key);
     $("#imp").onchange = e => importCsv(e.target.files[0]);
   }
   $("#tb").onclick = e => {
@@ -716,6 +717,160 @@ async function importCsv(file) {
     if (error) { toast("Gagal impor: " + error.message, true); return; }
   }
   toast(`${data.length} data berhasil diimpor`); S.ok = 0; dataPage(cur.key);
+}
+
+/* ---------- 6b. Ambil Data dari LONTARA (Dapodik) ---------- */
+// Kolom guru yang hanya diisi bila masih kosong: nama di SILIMA bisa memuat gelar,
+// dan pangkat/jabatan bisa sudah dirapikan untuk SK.
+const LONTARA_ISI_KOSONG = { siswa: [], guru: ["nama", "status_kepegawaian", "pangkat_golongan", "jabatan"] };
+
+const kunciNama = t => String(t || "").split(",")[0].toLowerCase()
+  .replace(/^(\s*(prof|drs|dra|dr|ir|hj|h)\.?\s+)+/, "").replace(/[^a-z0-9]+/g, " ").trim();
+const kunciKelas = t => String(t || "").toUpperCase().replace(/KELAS/g, "").replace(/[^A-Z0-9]/g, "")
+  .replace(/^7/, "VII").replace(/^8/, "VIII").replace(/^9/, "IX");
+const angka = t => String(t || "").replace(/\D/g, "");
+
+// Membandingkan data LONTARA dengan SILIMA tanpa mengubah apa pun.
+function rencanaLontara(key, sumber, rows) {
+  const c = CFG[key], kolom = c.f.map(x => x[0]), jenis = Object.fromEntries(c.f.map(x => [x[0], x[2]]));
+  const R = { baru: [], berubah: [], sama: 0, hilang: [], ragu: [], beda: [] };
+  const labelKelas = new Map(rows.filter(r => r.kelas).map(r => [kunciKelas(r.kelas), r.kelas]));
+  const pakaiKataKelas = rows.some(r => /^kelas\s/i.test(r.kelas || ""));
+  const idKolom = key === "siswa" ? ["nisn"] : ["nip", "nuptk"];
+  const terpakai = new Set(), sudah = new Set();
+
+  const bersih = s => {
+    const o = {};
+    kolom.forEach(k => {
+      let v = String(s[k] ?? "").trim();
+      if (v === "-") v = "";
+      if (idKolom.includes(k)) v = angka(v);
+      if (jenis[k] === "date" && !/^\d{4}-\d\d-\d\d$/.test(v)) v = "";
+      if (k === "jk" && !["L", "P"].includes(v)) v = "";
+      if (k === "kelas" && v) v = labelKelas.get(kunciKelas(v)) || (pakaiKataKelas ? v : v.replace(/^kelas\s+/i, ""));
+      o[k] = v;
+    });
+    return o;
+  };
+  const cari = o => {
+    for (const k of idKolom) {
+      const hit = o[k] ? rows.filter(r => angka(r[k]) === o[k]) : [];
+      if (hit.length) return hit;
+    }
+    const nm = rows.filter(r => kunciNama(r.nama) === kunciNama(o.nama));
+    if (key === "guru") return nm;
+    const tgl = nm.filter(r => o.tanggal_lahir && r.tanggal_lahir === o.tanggal_lahir);
+    return tgl.length ? tgl : nm.filter(r => !angka(r.nisn) && !r.tanggal_lahir);
+  };
+
+  const urut = [...sumber.filter(s => s.status === "aktif"), ...sumber.filter(s => s.status !== "aktif")];
+  for (const s of urut) {
+    const o = bersih(s);
+    if (!o.nama) continue;
+    const idk = idKolom.map(k => o[k] && k + o[k]).filter(Boolean);
+    const hit = cari(o);
+    if (s.status !== "aktif") {
+      if (hit.length === 1 && !terpakai.has(hit[0].id)) { terpakai.add(hit[0].id); R.hilang.push({ r: hit[0], ket: String(s.status).replace(/_/g, " ") }); }
+      continue;
+    }
+    if (hit.length > 1 || (hit[0] && terpakai.has(hit[0].id)) || idk.some(k => sudah.has(k))) {
+      hit.forEach(r => terpakai.add(r.id));
+      R.ragu.push(o.nama); continue;
+    }
+    idk.forEach(k => sudah.add(k));
+    if (!hit.length) {
+      if (c.req.some(k => !o[k])) { R.ragu.push(o.nama + " (kelas belum ada)"); continue; }
+      R.baru.push({ data: Object.fromEntries(kolom.map(k => [k, o[k] || null])) });
+      continue;
+    }
+    const r = hit[0], data = {}, ubah = [];
+    terpakai.add(r.id);
+    kolom.forEach(k => {
+      const lama = String(r[k] ?? "").trim(), baru = o[k];
+      if (!baru || (idKolom.includes(k) ? angka(lama) : lama) === baru) return;
+      if (lama && LONTARA_ISI_KOSONG[key].includes(k)) {
+        if (k === "pangkat_golongan" || k === "status_kepegawaian") R.beda.push({ nama: r.nama, k, lama, baru });
+        return;
+      }
+      data[k] = baru; ubah.push({ k, lama, baru });
+    });
+    if (ubah.length) R.berubah.push({ r, data, ubah }); else R.sama++;
+  }
+  rows.filter(r => !terpakai.has(r.id)).forEach(r => R.hilang.push({ r, ket: "tidak ada di LONTARA" }));
+  return R;
+}
+
+async function ambilLontara(key) {
+  const c = CFG[key], btn = $("#lontara"), apa = key === "siswa" ? "siswa" : "guru";
+  btn.disabled = true;
+  const [src, kini] = await Promise.all([
+    sb.rpc(`silima_lontara_${key}`),
+    sb.from(c.table).select("*").order("nama").limit(2000)
+  ]);
+  btn.disabled = false;
+  if (src.error || kini.error) {
+    const e = src.error || kini.error;
+    toast(/could not find|does not exist|schema cache/i.test(e.message) ? "Jalankan dulu sinkron_lontara_silima.sql di Supabase SQL Editor." : "Gagal mengambil data LONTARA: " + e.message, true);
+    return;
+  }
+  if (!(src.data || []).some(s => s.status === "aktif")) {
+    toast(key === "siswa" ? "Buku Induk LONTARA masih kosong. Tarik data Dapodik di menu Buku Induk LONTARA dulu."
+                          : "Data guru LONTARA masih kosong. Tarik data dari Dapodik di LONTARA dulu.", true);
+    return;
+  }
+
+  const R = rencanaLontara(key, src.data, kini.data || []);
+  const lab = Object.fromEntries(c.f.map(x => [x[0], x[1]])), d = $("#dlg");
+  const waktu = src.data.map(s => s.sinkron_pada).filter(Boolean).sort().pop();
+  const nilai = (k, v) => esc(v ? (/^tanggal_/.test(k) ? tglIndo(v) : v) : "(kosong)");
+  const bagian = (judul, isi, buka) => isi.length
+    ? `<details ${buka ? "open" : ""} style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">${judul} (${isi.length})</summary><div style="margin-top:6px;font-size:13px">${isi.join("")}</div></details>` : "";
+  const baris = (jenis, i, nama, ket) => `<label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;color:var(--tx);margin:0;padding:6px 0;border-bottom:1px solid #e2e8f0;cursor:pointer">
+      <input type="checkbox" class="lt-pilih" data-j="${jenis}" data-i="${i}" checked style="margin-top:3px"><span><b>${esc(nama)}</b><br>${ket}</span></label>`;
+  const polos = t => `<div style="padding:5px 0;border-bottom:1px solid #e2e8f0">${t}</div>`;
+
+  d.innerHTML = `<h2 style="margin:0 0 4px;font-size:18px;font-weight:800">Ambil Data ${key === "siswa" ? "Siswa" : "Guru"} dari LONTARA</h2>
+    <p style="margin:0 0 10px;font-size:13px;color:var(--mut)">${waktu ? `Terakhir ditarik dari Dapodik: ${esc(new Date(waktu).toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short" }))}. ` : ""}Belum ada yang disimpan. Hapus centang pada data yang tidak ingin diambil.</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="badge ok">Baru: ${R.baru.length}</span><span class="badge brand">Berubah: ${R.berubah.length}</span><span class="badge">Sama: ${R.sama}</span>${R.hilang.length ? `<span class="badge warn">Perlu dicek: ${R.hilang.length}</span>` : ""}</div>
+    <div style="max-height:52vh;overflow:auto">
+    ${bagian("Berubah", R.berubah.map((x, i) => baris("berubah", i, x.r.nama, x.ubah.map(u => `${esc(lab[u.k])}: <span style="color:var(--mut)">${nilai(u.k, u.lama)}</span> → ${nilai(u.k, u.baru)}`).join("<br>"))), true)}
+    ${bagian("Baru", R.baru.map((x, i) => baris("baru", i, x.data.nama, esc(key === "siswa" ? `Kelas ${x.data.kelas} · NISN ${x.data.nisn || "-"}` : `NIP ${x.data.nip || "-"} · ${x.data.status_kepegawaian || "-"}`))), true)}
+    ${bagian(`Tidak aktif atau tidak ada di LONTARA, tidak dihapus`, R.hilang.map(x => polos(`<b>${esc(x.r.nama)}</b>${x.r.kelas ? " · " + esc(x.r.kelas) : ""} · ${esc(x.ket)}`)))}
+    ${bagian("Dilewati, perlu diperiksa manual (data ganda atau belum lengkap)", R.ragu.map(n => polos(esc(n))), true)}
+    ${bagian("Berbeda dari Dapodik, isian SILIMA dipertahankan", R.beda.map(x => polos(`<b>${esc(x.nama)}</b> · ${esc(lab[x.k])}: ${esc(x.lama)} (Dapodik: ${esc(x.baru)})`)))}
+    </div>
+    <div class="err" id="lt_err"></div>
+    <div class="row"><button class="btn sec" id="lt_batal">${R.baru.length + R.berubah.length ? "Batal" : "Tutup"}</button>${R.baru.length + R.berubah.length ? `<button class="btn" id="lt_simpan">Simpan ke SILIMA</button>` : ""}</div>`;
+  d.showModal();
+  $("#lt_batal").onclick = () => d.close();
+  if (!$("#lt_simpan")) return;
+
+  $("#lt_simpan").onclick = async () => {
+    const pilih = j => [...d.querySelectorAll(`.lt-pilih[data-j="${j}"]:checked`)].map(i => R[j][Number(i.dataset.i)]);
+    const ubah = pilih("berubah"), baru = pilih("baru"), gagal = [];
+    if (!ubah.length && !baru.length) { $("#lt_err").textContent = `Belum ada ${apa} yang dicentang.`; return; }
+    $("#lt_simpan").disabled = $("#lt_batal").disabled = true;
+    const kirim = async (nama, q) => {
+      const { data, error } = await q;
+      if (error || !data?.length) gagal.push(`${nama}: ${error ? error.message : "akun ini belum punya izin mengubah data"}`);
+    };
+    for (let i = 0; i < ubah.length; i += 10)
+      await Promise.all(ubah.slice(i, i + 10).map(x => kirim(x.r.nama, sb.from(c.table).update(x.data).eq("id", x.r.id).select("id"))));
+    for (let i = 0; i < baru.length; i += 10)
+      await Promise.all(baru.slice(i, i + 10).map(x => kirim(x.data.nama, sb.from(c.table).insert(x.data).select("id"))));
+    S.ok = 0;
+    const berhasil = ubah.length + baru.length - gagal.length;
+    if (gagal.length) {
+      $("#lt_err").innerHTML = `${berhasil} tersimpan, ${gagal.length} gagal:<br>${gagal.slice(0, 8).map(esc).join("<br>")}`;
+      $("#lt_batal").disabled = false; $("#lt_batal").textContent = "Tutup";
+      $("#lt_simpan").hidden = true;
+      $("#lt_batal").onclick = () => { d.close(); dataPage(key); };
+      return;
+    }
+    d.close();
+    toast(`${berhasil} data ${apa} disimpan dari LONTARA` + (key === "guru" && baru.length ? ". Klik Sinkronkan ke Roster untuk guru baru." : ""));
+    dataPage(key);
+  };
 }
 
 /* ---------- 7. Dokumen Cetak Terpadu (#sp) ---------- */
