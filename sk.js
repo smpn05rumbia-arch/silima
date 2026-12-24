@@ -15,7 +15,9 @@ const KODE_SK_DEFAULT = {
   sk_waka_kesiswaan:  "400.3.5.8",
   sk_pembina_ekskul:  "400.3.5.6",
   sk_tata_usaha:      "800.1.11.1",
-  sk_bujang:          "800.1.11.1"
+  sk_bujang:          "800.1.11.1",
+  sk_bendahara:       "400.3.5.8",
+  sk_operator:        "800.1.11.1"
 };
 
 const MENGINGAT_UMUM = [
@@ -221,6 +223,49 @@ const SK_JENIS = {
     diktum_kesatu: "Mengangkat dan menugaskan yang namanya tercantum di bawah ini sebagai Bujang Sekolah (Penjaga dan Kebersihan Sekolah) Tahun Pelajaran {TA}:",
     diktum_kedua: "Yang bersangkutan bertugas membuka dan menutup ruang kelas/kantor, menjaga kebersihan halaman dan seluruh fasilitas sekolah, menjaga keamanan lingkungan sekolah, serta membantu kebutuhan operasional sekolah sesuai arahan Kepala Sekolah.",
     diktum_ketiga: "Honorarium/upah dan biaya yang timbul akibat diterbitkannya keputusan ini dibebankan pada anggaran sekolah sesuai ketentuan yang berlaku."
+  },
+  sk_bendahara: {
+    n: "SK Bendahara Sekolah",
+    mode: "personil",
+    jabatanDefault: "Bendahara Sekolah",
+    // Permendagri 3/2023 Pasal 9: Bendahara Dana BOSP sekolah negeri ditetapkan Kepala Daerah.
+    // SK ini adalah penugasan internal sekolah, bukan pengganti penetapan tersebut.
+    tentang: "PENUGASAN BENDAHARA SEKOLAH TAHUN PELAJARAN {TA}",
+    menimbang: [
+      "bahwa untuk tertib administrasi, transparansi, dan akuntabilitas pengelolaan keuangan sekolah pada Tahun Pelajaran {TA}, perlu menugaskan Bendahara Sekolah;",
+      "bahwa yang namanya tercantum dalam keputusan ini dipandang cakap, jujur, dan memenuhi syarat untuk melaksanakan tugas sebagai Bendahara Sekolah."
+    ],
+    mengingat: [
+      "Undang-Undang Nomor 20 Tahun 2003 tentang Sistem Pendidikan Nasional;",
+      "Peraturan Pemerintah Nomor 57 Tahun 2021 tentang Standar Nasional Pendidikan sebagaimana telah diubah dengan Peraturan Pemerintah Nomor 4 Tahun 2022;",
+      "Peraturan Menteri Dalam Negeri Nomor 3 Tahun 2023 tentang Pengelolaan Dana Bantuan Operasional Satuan Pendidikan pada Pemerintah Daerah;",
+      "Peraturan Menteri yang mengatur Petunjuk Teknis Pengelolaan Dana Bantuan Operasional Satuan Pendidikan yang berlaku;",
+      "Rencana Kegiatan dan Anggaran Sekolah (RKAS) tahun berjalan."
+    ],
+    memperhatikan: "Hasil Rapat Dewan Guru dan Tenaga Kependidikan tentang Pembagian Tugas Tahun Pelajaran {TA}.",
+    diktum_kesatu: "Menugaskan yang namanya tercantum di bawah ini sebagai Bendahara Sekolah Tahun Pelajaran {TA}:",
+    diktum_kedua: "Bendahara Sekolah bertugas menerima, menyimpan, dan membayarkan uang sekolah atas persetujuan Kepala Sekolah, mencatat transaksi pada buku kas umum dan buku pembantu, meneliti kelengkapan bukti pembayaran, memungut dan menyetorkan pajak, serta menyusun laporan keuangan secara berkala kepada Kepala Sekolah. Khusus Dana BOSP, kewenangan bendahara mengikuti penetapan Kepala Daerah sesuai ketentuan peraturan perundang-undangan.",
+    diktum_ketiga: "Segala biaya yang timbul akibat pelaksanaan keputusan ini dibebankan pada anggaran sekolah yang sesuai."
+  },
+  sk_operator: {
+    n: "SK Operator Sekolah",
+    mode: "personil",
+    jabatanDefault: "Operator Sekolah (Dapodik)",
+    tentang: "PENUGASAN OPERATOR SEKOLAH TAHUN PELAJARAN {TA}",
+    menimbang: [
+      "bahwa untuk kelancaran pengelolaan data pokok pendidikan (Dapodik) dan aplikasi pendataan sekolah lainnya secara akurat, mutakhir, dan tepat waktu pada Tahun Pelajaran {TA}, perlu menugaskan Operator Sekolah;",
+      "bahwa yang namanya tercantum dalam keputusan ini dipandang cakap dan memiliki kemampuan di bidang teknologi informasi untuk melaksanakan tugas sebagai Operator Sekolah."
+    ],
+    mengingat: [
+      "Undang-Undang Nomor 20 Tahun 2003 tentang Sistem Pendidikan Nasional;",
+      "Peraturan Pemerintah Nomor 57 Tahun 2021 tentang Standar Nasional Pendidikan sebagaimana telah diubah dengan Peraturan Pemerintah Nomor 4 Tahun 2022;",
+      "Peraturan Menteri Pendidikan Dasar dan Menengah Nomor 27 Tahun 2026 tentang Satu Data Kementerian Pendidikan Dasar dan Menengah;",
+      "Program Kerja Sekolah Tahun Pelajaran {TA}."
+    ],
+    memperhatikan: "Hasil Rapat Dewan Guru dan Tenaga Kependidikan tentang Pembagian Tugas Tahun Pelajaran {TA}.",
+    diktum_kesatu: "Menugaskan yang namanya tercantum di bawah ini sebagai Operator Sekolah Tahun Pelajaran {TA}:",
+    diktum_kedua: "Operator Sekolah bertugas menginput, memutakhirkan, memverifikasi, dan menyinkronkan data satuan pendidikan, peserta didik, serta pendidik dan tenaga kependidikan pada Dapodik dan aplikasi pendataan lainnya, menjaga kerahasiaan akun dan data pribadi, membuat cadangan data, serta melaporkan pelaksanaannya kepada Kepala Sekolah.",
+    diktum_ketiga: "Segala biaya yang timbul akibat pelaksanaan keputusan ini dibebankan pada anggaran sekolah yang sesuai."
   }
 };
 
@@ -459,7 +504,7 @@ function renderSkTabBuat(){
   updatePrev();
 }
 
-/* ---------- Builder: Personil (Non-ASN, Kalab, Perpus, Waka, Ekskul, TU, Bujang) ---------- */
+/* ---------- Builder: Personil (Non-ASN, Kalab, Perpus, Waka, Ekskul, TU, Bujang, Bendahara, Operator) ---------- */
 function renderBuilderPersonil(guruOpts){
   const cfg = SK_JENIS[skDraft.jenis];
   $("#sk_body_spec").innerHTML = `
