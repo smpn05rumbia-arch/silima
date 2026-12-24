@@ -190,6 +190,22 @@ function toggleMobileMenu(show) {
 }
 window.toggleMobileMenu = toggleMobileMenu;
 
+// Logo dari file di repo (nama yang dicari sama dengan LONTARA), agar tampil sebelum login.
+const LOGO_REPO = ["logo.png", "logo.jpg", "logo.jpeg", "logo.webp", "logo.svg", "logo-sekolah.png", "logo_sekolah.png", "img/logo.png", "assets/logo.png"];
+let logoRepo = "";
+function cariLogoRepo(i = 0) {
+  if (i >= LOGO_REPO.length) return;
+  const g = new Image();
+  g.onload = () => {
+    logoRepo = LOGO_REPO[i];
+    const ikon = document.querySelector('link[rel="icon"]') || document.head.appendChild(Object.assign(document.createElement("link"), { rel: "icon" }));
+    ikon.href = logoRepo;
+    applySchoolBrandingUI();
+  };
+  g.onerror = () => cariLogoRepo(i + 1);
+  g.src = LOGO_REPO[i];
+}
+
 function applySchoolBrandingUI() {
   const nama = SC.schoolName || "UPT SMP Negeri Satap 5 Rumbia";
   const ta = SC.academicYear || "2026/2027";
@@ -197,7 +213,7 @@ function applySchoolBrandingUI() {
   $("#login-school-name").textContent = nama;
   $("#login-year").textContent = new Date().getFullYear();
   $("#top-sub").textContent = `${nama}, tahun pelajaran ${ta}`;
-  const logo = SC.schoolLogo || "";
+  const logo = SC.schoolLogo || logoRepo;
   if (logo) {
     $("#sb-logo-img").src = logo; $("#sb-logo-img").classList.remove("hidden");
     $("#sb-logo-fallback").classList.add("hidden");
@@ -286,6 +302,7 @@ async function boot() {
     window.lucide?.createIcons();
   }
 }
+cariLogoRepo();
 
 function handleSignedOut() {
   S.ok = 0;
