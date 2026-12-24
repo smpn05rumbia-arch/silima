@@ -142,7 +142,7 @@ function notifyToast(type, title, message) {
   $("#global-toast-title").textContent = title || "";
   $("#global-toast-msg").textContent = message || "";
   const styles = {
-    success: "bg-emerald-900 text-emerald-50 border-emerald-700",
+    success: "bg-brand-900 text-white border-brand-800",
     warning: "bg-amber-900 text-amber-50 border-amber-700",
     error:   "bg-rose-900 text-rose-50 border-rose-700"
   };
@@ -196,7 +196,7 @@ function applySchoolBrandingUI() {
   $("#sb-school-short").textContent = nama;
   $("#login-school-name").textContent = nama;
   $("#login-year").textContent = new Date().getFullYear();
-  $("#top-sub").textContent = `${nama} • TP ${ta}`;
+  $("#top-sub").textContent = `${nama}, tahun pelajaran ${ta}`;
   const logo = SC.schoolLogo || "";
   if (logo) {
     $("#sb-logo-img").src = logo; $("#sb-logo-img").classList.remove("hidden");
@@ -312,7 +312,7 @@ async function enter(user) {
 
   // Update UI shell
   $("#me-name").textContent = me.nama;
-  $("#me-role").textContent = me.role.toUpperCase();
+  $("#me-role").textContent = { admin: "Admin", tu: "Tata usaha", guru: "Guru" }[me.role] || me.role;
   $("#me-avatar").textContent = (me.nama || "U").slice(0, 1).toUpperCase();
 
   document.querySelectorAll(".admin-only").forEach(el => {
@@ -381,11 +381,8 @@ function nav(p) {
   $("#top-title").textContent = PAGE_TITLES[p] || "SILIMA Terpadu";
   document.querySelectorAll(".nav-item[data-p]").forEach(b => {
     const on = b.dataset.p === p;
-    b.classList.toggle("bg-brand-600", on);
-    b.classList.toggle("text-white", on);
-    b.classList.toggle("shadow-sm", on);
-    b.classList.toggle("text-brand-100", !on);
-    b.classList.toggle("hover:bg-white/10", !on);
+    b.classList.toggle("aktif", on);
+    if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
 
   const mainEl = $("#main");
@@ -412,12 +409,66 @@ function nav(p) {
 window.nav = nav;
 
 /* ---------- 5. Beranda (Command Center) ---------- */
+const HARI_PENUH = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+const keMenit = t => { const [j, m] = String(t || "").split(/[.:]/).map(Number); return j * 60 + (m || 0); };
+
+// Hari sekolah yang ditampilkan di Beranda: hari ini, atau hari sekolah berikutnya bila libur.
+function jadwalBeranda(R, kini = new Date()) {
+  const iso = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const libur = d => liburBulan(d.getFullYear(), d.getMonth() + 1)[iso(d)];
+  const sekolahkah = d => R.activeDays.includes(HARI_PENUH[d.getDay()]) && !libur(d);
+  const d = new Date(kini.getFullYear(), kini.getMonth(), kini.getDate());
+  const hariIniSekolah = sekolahkah(d), sebab = libur(d);
+  for (let i = 0; i < 60 && !sekolahkah(d); i++) d.setDate(d.getDate() + 1);
+  const hari = HARI_PENUH[d.getDay()], garis = R.getDayTimeline(hari), menit = kini.getHours() * 60 + kini.getMinutes();
+  const idxKini = hariIniSekolah ? garis.findIndex(x => menit >= keMenit(x.startTimeStr) && menit < keMenit(x.endTimeStr)) : -1;
+  let status;
+  if (!hariIniSekolah) status = `${sebab ? "Libur: " + esc(sebab) : "Tidak ada jam pelajaran hari ini"}. Berikutnya <b>${hari}, ${tglIndo(iso(d))}</b>.`;
+  else if (idxKini >= 0) {
+    const x = garis[idxKini];
+    status = `<b>${x.type === "PERIOD" ? "Jam ke-" + x.period : esc(kapital(x.name || x.title))}</b> sedang berlangsung, sampai ${x.endTimeStr}.`;
+  } else status = garis.length && menit < keMenit(garis[0].startTimeStr) ? `Pelajaran dimulai pukul ${garis[0].startTimeStr}.` : garis.length && menit >= keMenit(garis[garis.length - 1].endTimeStr) ? "Pelajaran hari ini sudah selesai." : "Jeda antarjam pelajaran.";
+  return { hari, garis, idxKini, status, judul: hariIniSekolah ? "Jadwal hari ini" : `Jadwal ${hari}, ${tglIndo(iso(d))}` };
+}
+const kapital = t => String(t || "").toLowerCase().replace(/^./, c => c.toUpperCase());
+
+function tabelTenun(R, J) {
+  const kelas = R.classes, sela = x => x.type !== "PERIOD";
+  const kepala = J.garis.map((x, i) => `<th class="${i === J.idxKini ? "kini" : ""}" ${i === J.idxKini ? 'aria-current="time"' : ""}>${sela(x) ? "" : `<b>${x.period}</b>${x.startTimeStr}`}</th>`).join("");
+  const baris = kelas.map((c, ci) => {
+    let sel = "";
+    for (let i = 0; i < J.garis.length;) {
+      const x = J.garis[i];
+      if (sela(x)) {
+        if (!ci) sel += `<td class="sela${i === J.idxKini ? " kini" : ""}" rowspan="${kelas.length}" title="${esc(x.timeLabel)}"><span>${esc(kapital(x.name || x.title))}</span></td>`;
+        i++; continue;
+      }
+      const s = R.getSlotData(J.hari, x.period, c);
+      let n = 1;
+      while (i + n < J.garis.length && !sela(J.garis[i + n])) {
+        const b = R.getSlotData(J.hari, J.garis[i + n].period, c);
+        if (b.teacherCode !== s.teacherCode || b.subjectCode !== s.subjectCode) break;
+        n++;
+      }
+      const mapel = R.getSubjectName(s.subjectCode), guru = R.getTeacherName(s.teacherCode);
+      sel += s.teacherCode || s.subjectCode
+        ? `<td class="sel${n === 1 ? " satu" : ""}" colspan="${n}" style="--w:${esc(R.getTeacherColor(s.teacherCode))}26" title="${esc(mapel)}, ${esc(guru)}"><b>${esc(mapel || "Tanpa mapel")}</b><span>${esc(guru || "Tanpa guru")}</span></td>`
+        : `<td class="sel kosong" colspan="${n}">Belum diisi</td>`;
+      i += n;
+    }
+    return `<tr><th scope="row">${esc(c)}</th>${sel}</tr>`;
+  }).join("");
+  return `<table class="tenun"><colgroup><col style="width:58px">${J.garis.map(x => sela(x) ? '<col style="width:34px">' : "<col>").join("")}</colgroup>
+    <thead><tr><th><span class="sr-only">Kelas</span></th>${kepala}</tr></thead><tbody>${baris}</tbody></table>`;
+}
+
 async function beranda() {
   const m = $("#main");
   m.innerHTML = `<div class="empty">Memuat ringkasan sistem...</div>`;
   await suratCtx();
   const { data: logs } = await sb.from("silima_surat_log").select("*").order("created_at", { ascending: false }).limit(6);
 
+  if (activePage !== "beranda") return;
   const siswaTotal = S.siswa.length;
   const siswaL = S.siswa.filter(s => s.jk === "L").length;
   const siswaP = S.siswa.filter(s => s.jk === "P").length;
@@ -427,124 +478,56 @@ async function beranda() {
 
   const recentRows = (logs || []).map(r => `
     <tr>
-      <td>${tglIndo(r.tanggal_surat)}</td>
-      <td><b class="font-mono text-brand-700">${esc(r.nomor_lengkap)}</b></td>
-      <td><span class="badge brand">${esc(JENIS[r.jenis]?.n || (typeof SK_JENIS !== "undefined" && SK_JENIS[r.jenis]?.n) || r.jenis)}</span></td>
-      <td>${esc(r.nama_utama)}</td>
-      <td class="act">
-        <button class="btn sec sm" data-reprint="${esc(r.id)}">Cetak Ulang</button>
-      </td>
+      <td><b class="font-semibold">${esc(r.nama_utama)}</b><span class="kecil">${esc(r.nomor_lengkap)}</span></td>
+      <td>${esc(JENIS[r.jenis]?.n || (typeof SK_JENIS !== "undefined" && SK_JENIS[r.jenis]?.n) || r.jenis)}<span class="kecil">${tglIndo(r.tanggal_surat)}</span></td>
+      <td class="act"><button class="btn sec sm" data-reprint="${esc(r.id)}">Cetak ulang</button></td>
     </tr>`).join("");
 
+  const R = window.ROSTER, J = R ? jadwalBeranda(R) : null, kini = new Date();
+  const angka = (hal, nama, nilai, ket) => `<li><button type="button" onclick="nav('${hal}')"><span class="a-nama">${nama}</span><span class="a-nilai">${nilai}</span><span class="a-ket">${ket}</span></button></li>`;
+
   m.innerHTML = `
-  <div class="space-y-5">
-    <!-- Banner Identitas -->
-    <div class="bg-gradient-to-r from-brand-900 via-brand-800 to-brand-700 rounded-2xl p-5 sm:p-6 text-white shadow-sm flex flex-wrap items-center justify-between gap-4">
+    <div class="bd-atas">
       <div>
-        <div class="text-xs font-semibold text-brand-200 uppercase tracking-wider">Portal Terpadu Sekolah</div>
-        <h2 class="text-xl sm:text-2xl font-extrabold mt-0.5 text-white">${esc(SC.schoolName || "UPT SMP Negeri Satap 5 Rumbia")}</h2>
-        <p class="text-xs sm:text-sm text-brand-100 mt-1">
-          Tahun Pelajaran <b>${esc(SC.academicYear || "-")}</b> • Kepala Sekolah: <b>${esc(SC.principalName || "-")}</b>
-        </p>
+        <h2>${HARI_PENUH[kini.getDay()]}, ${kini.getDate()} ${BLN[kini.getMonth()]} ${kini.getFullYear()}</h2>
+        ${J ? `<p>${J.status}</p>` : ""}
       </div>
-      <div class="flex flex-wrap gap-2">
-        <button onclick="nav('roster')" class="px-4 py-2 bg-white text-brand-900 hover:bg-brand-50 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 transition">
-          <i data-lucide="calendar-range" class="w-4 h-4"></i> Buka Roster
-        </button>
-        <button onclick="nav('surat')" class="px-4 py-2 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
-          <i data-lucide="mail" class="w-4 h-4"></i> Buat Surat
-        </button>
-        ${isAdmin() ? `<button onclick="nav('sk')" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 transition">
-          <i data-lucide="file-signature" class="w-4 h-4"></i> Buat SK
-        </button>` : ""}
+      <div class="bd-aksi">
+        <button class="btn sec" onclick="nav('presensi')">Cetak presensi</button>
+        ${isAdmin() ? `<button class="btn sec" onclick="nav('sk')">Buat SK</button>` : ""}
+        <button class="btn" onclick="nav('surat')">Buat surat</button>
       </div>
     </div>
 
     ${rSum.conflictsCount > 0 ? `
-    <div class="bg-rose-50 border border-rose-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-rose-900">
-      <div class="flex items-center gap-2.5">
-        <i data-lucide="alert-octagon" class="w-5 h-5 text-rose-600 shrink-0"></i>
-        <span>Perhatian: Terdapat <b>${rSum.conflictsCount} bentrok jadwal guru</b> pada Roster aktif.</span>
-      </div>
-      <button onclick="nav('roster'); setTimeout(() => { if(window.ROSTER) window.ROSTER.activeTab='master-data'; }, 50)" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold">Periksa Bentrok &rarr;</button>
+    <div class="bd-bentrok">
+      <span><b>${rSum.conflictsCount} jadwal guru bentrok</b> pada roster yang aktif.</span>
+      <button class="btn danger sm" onclick="nav('roster'); setTimeout(() => { if(window.ROSTER) window.ROSTER.activeTab='master-data'; }, 50)">Periksa bentrok</button>
     </div>` : ""}
 
-    <!-- KPI Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm cursor-pointer hover:border-brand-300 transition" onclick="nav('siswa')">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-500">Total Siswa</span>
-          <span class="p-2 rounded-lg bg-sky-50 text-sky-600"><i data-lucide="graduation-cap" class="w-4 h-4"></i></span>
-        </div>
-        <div class="text-3xl font-extrabold text-slate-900 mt-2">${siswaTotal}</div>
-        <div class="text-[11px] text-slate-500 mt-1">Laki-laki: <b>${siswaL}</b> • Perempuan: <b>${siswaP}</b></div>
-      </div>
+    <section class="panel">
+      <div class="bd-judul"><h3>${J ? J.judul : "Jadwal hari ini"}</h3><button class="btn sec sm" onclick="nav('roster')">Buka roster</button></div>
+      <div class="tw">${J && rSum.filledSlots ? tabelTenun(R, J) : `<div class="empty">Jadwal belum diisi. Buka roster untuk menyusunnya.</div>`}</div>
+    </section>
 
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm cursor-pointer hover:border-brand-300 transition" onclick="nav('guru')">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-500">Total Guru &amp; Tendik</span>
-          <span class="p-2 rounded-lg bg-emerald-50 text-emerald-600"><i data-lucide="users" class="w-4 h-4"></i></span>
-        </div>
-        <div class="text-3xl font-extrabold text-slate-900 mt-2">${guruTotal}</div>
-        <div class="text-[11px] text-slate-500 mt-1">Terhubung di Roster: <b>${rSum.teacherCount}</b> guru</div>
-      </div>
-
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm cursor-pointer hover:border-brand-300 transition" onclick="nav('roster')">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-500">Kelengkapan Roster</span>
-          <span class="p-2 rounded-lg bg-purple-50 text-purple-600"><i data-lucide="calendar-check-2" class="w-4 h-4"></i></span>
-        </div>
-        <div class="text-3xl font-extrabold text-slate-900 mt-2">${rSum.fillPct}%</div>
-        <div class="text-[11px] text-slate-500 mt-1"><b>${rSum.rombelCount} Rombel</b> • Mode ${rSum.workDays} hari kerja</div>
-      </div>
-
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm cursor-pointer hover:border-brand-300 transition" onclick="nav('surat')">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-500">Arsip Surat &amp; SK</span>
-          <span class="p-2 rounded-lg bg-amber-50 text-amber-600"><i data-lucide="file-check" class="w-4 h-4"></i></span>
-        </div>
-        <div class="text-3xl font-extrabold text-slate-900 mt-2">${totalSurat ?? 0}</div>
-        <div class="text-[11px] text-slate-500 mt-1">Tercatat di log persuratan sekolah</div>
-      </div>
-    </div>
-
-    <!-- Quick Links + Recent Docs -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-        <h3 class="text-sm font-extrabold text-slate-900">Akses Cepat Layanan</h3>
-        <div class="grid grid-cols-1 gap-2 text-xs">
-          <button onclick="nav('presensi')" class="p-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-left flex items-center gap-3 transition">
-            <span class="p-2 rounded-lg bg-brand-50 text-brand-700"><i data-lucide="clipboard-check" class="w-4 h-4"></i></span>
-            <div><b class="text-slate-900 block">Cetak Presensi Bulanan</b><span class="text-slate-500">Guru &amp; siswa per kelas (F4 Lanskap)</span></div>
-          </button>
-          <button onclick="nav('surat')" class="p-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-left flex items-center gap-3 transition">
-            <span class="p-2 rounded-lg bg-sky-50 text-sky-700"><i data-lucide="mail" class="w-4 h-4"></i></span>
-            <div><b class="text-slate-900 block">Terbitkan Surat Resmi</b><span class="text-slate-500">Surat Tugas, Aktif Mengajar, SKL, dll.</span></div>
-          </button>
-          ${isAdmin() ? `
-          <button onclick="nav('sk')" class="p-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-left flex items-center gap-3 transition">
-            <span class="p-2 rounded-lg bg-emerald-50 text-emerald-700"><i data-lucide="file-signature" class="w-4 h-4"></i></span>
-            <div><b class="text-slate-900 block">Buat SK Pembagian Tugas</b><span class="text-slate-500">Tarik otomatis jadwal &amp; JP dari Roster</span></div>
-          </button>
-          <button onclick="nav('pengaturan')" class="p-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-left flex items-center gap-3 transition">
-            <span class="p-2 rounded-lg bg-purple-50 text-purple-700"><i data-lucide="settings" class="w-4 h-4"></i></span>
-            <div><b class="text-slate-900 block">Identitas Sekolah &amp; TTD Digital</b><span class="text-slate-500">Kop surat, logo, stempel &amp; arsip roster</span></div>
-          </button>` : ""}
-        </div>
-      </div>
-
-      <div class="lg:col-span-2 panel">
-        <div class="tools justify-between">
-          <b class="text-sm text-slate-900">Dokumen Surat &amp; SK Terakhir</b>
-          <button class="btn sec sm" onclick="nav('surat')">Lihat Semua</button>
-        </div>
+    <div class="bd-bawah">
+      <section class="panel">
+        <div class="bd-judul"><h3>Surat dan SK terakhir</h3><button class="btn sec sm" onclick="nav('surat')">Lihat semua surat</button></div>
         <div class="tw">${recentRows
-          ? `<table><thead><tr><th>Tanggal</th><th>Nomor</th><th>Jenis</th><th>Tujuan / Nama</th><th></th></tr></thead><tbody>${recentRows}</tbody></table>`
-          : `<div class="empty">Belum ada surat atau SK yang diterbitkan.</div>`}
+          ? `<table><thead><tr><th>Nama dan nomor</th><th>Jenis dan tanggal</th><th></th></tr></thead><tbody>${recentRows}</tbody></table>`
+          : `<div class="empty">Belum ada surat atau SK. Surat yang Anda buat akan muncul di sini.</div>`}
         </div>
-      </div>
-    </div>
-  </div>`;
+      </section>
+      <section class="panel">
+        <div class="bd-judul"><h3>Data sekolah</h3></div>
+        <ul class="angka">
+          ${angka("siswa", "Siswa", siswaTotal, `${siswaL} laki-laki, ${siswaP} perempuan`)}
+          ${angka("guru", "Guru dan pegawai", guruTotal, `${rSum.teacherCount ?? 0} ada di roster`)}
+          ${angka("roster", "Roster terisi", rSum.fillPct + "%", `${rSum.rombelCount} rombel, ${rSum.workDays} hari kerja`)}
+          ${angka("surat", "Surat dan SK", totalSurat ?? 0, "tercatat di arsip")}
+        </ul>
+      </section>
+    </div>`;
 
   m.querySelectorAll("[data-reprint]").forEach(b => {
     b.onclick = () => {
@@ -582,14 +565,14 @@ async function dataPage(key, keep) {
     <h2>${c.title}</h2>
     <span class="badge brand">Total: ${cur.rows.length}</span>
     <span class="badge">L: ${totalL} · P: ${totalP}</span>
-    <button class="btn sec" id="exp">⬇ Ekspor CSV</button>
-    ${canEdit() ? `<button class="btn sec" id="lontara">🔄 Ambil dari LONTARA</button><label class="btn sec" style="margin:0;cursor:pointer">⬆ Impor CSV<input type="file" id="imp" accept=".csv" hidden></label><button class="btn" id="add">+ Tambah ${key === "siswa" ? "Siswa" : "Guru"}</button>` : ""}
+    <button class="btn sec" id="exp">Ekspor CSV</button>
+    ${canEdit() ? `<button class="btn sec" id="lontara">Ambil dari LONTARA</button><label class="btn sec" style="margin:0;cursor:pointer">Impor CSV<input type="file" id="imp" accept=".csv" hidden></label><button class="btn" id="add">+ Tambah ${key === "siswa" ? "Siswa" : "Guru"}</button>` : ""}
   </div>
   <div class="panel">
     <div class="tools">
       <input id="q" placeholder="Cari nama, nomor, atau keterangan...">
       ${kelas.length ? `<select id="kf"><option value="">Semua ${c.filter}</option>${kelas.map(k => `<option>${esc(k)}</option>`).join("")}</select>` : ""}
-      ${key === "guru" && isAdmin() ? `<button class="btn sec sm" id="sync-to-roster" style="margin-left:auto">🔄 Sinkronkan ke Roster</button>` : ""}
+      ${key === "guru" && isAdmin() ? `<button class="btn sec sm" id="sync-to-roster" style="margin-left:auto">Sinkronkan ke Roster</button>` : ""}
     </div>
     <div class="tw v" id="tb"></div>
     <div class="foot" id="ft"></div>
@@ -889,7 +872,7 @@ function showDoc(html, { size = "215mm 330mm", margin = "15mm 20mm", cls = "", h
     </select>` : "";
 
   el.innerHTML = `<div class="bar">
-      <button class="btn" onclick="window.print()">🖨 Cetak / Simpan PDF</button>
+      <button class="btn" onclick="window.print()">Cetak / Simpan PDF</button>
       ${rcHtml}
       <button class="btn sec" onclick="closeDoc()">Tutup (Esc)</button>
       ${hint ? `<span style="color:#cbd5e1;font-size:12px;margin-left:auto">${hint}</span>` : ""}
@@ -1059,9 +1042,9 @@ async function suratPage(activeTab) {
   riwayat = (data || []).filter(r => !String(r.jenis || "").startsWith("sk_")).sort(sortByNomorSurat);
   m.innerHTML = `<div class="head"><h2>Persuratan</h2></div>
   <div class="tabs">
-    <button class="tab ${suratTab === "buat" ? "on" : ""}" data-st="buat">✍️ Buat Surat</button>
-    <button class="tab ${suratTab === "nomor" ? "on" : ""}" data-st="nomor">🔢 Atur Nomor Urut</button>
-    <button class="tab ${suratTab === "riwayat" ? "on" : ""}" data-st="riwayat">🗂️ Riwayat Surat (${riwayat.length})</button>
+    <button class="tab ${suratTab === "buat" ? "on" : ""}" data-st="buat">Buat Surat</button>
+    <button class="tab ${suratTab === "nomor" ? "on" : ""}" data-st="nomor">Atur Nomor Urut</button>
+    <button class="tab ${suratTab === "riwayat" ? "on" : ""}" data-st="riwayat">Riwayat Surat (${riwayat.length})</button>
   </div><div id="surat-body"></div>`;
   document.querySelectorAll(".tab[data-st]").forEach(b => b.onclick = () => { editingSurat = null; suratPage(b.dataset.st); });
   if (suratTab === "buat") renderTabBuat();
@@ -1075,7 +1058,7 @@ function renderTabBuat() {
   <div class="panel pad">
     ${ed ? `<div class="note" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
       <span><b>Mode Edit Surat:</b> Mengubah surat nomor <b>${esc(ed.nomor_lengkap)}</b></span>
-      <button type="button" class="btn sec sm" id="scancel_edit">✕ Batal Edit</button>
+      <button type="button" class="btn sec sm" id="scancel_edit">Batal Edit</button>
     </div>` : ""}
     <div class="grid">
       <div><label>Jenis Surat *</label><select id="sj" ${ed ? "disabled" : ""}>${Object.entries(JENIS).map(([k, v]) => `<option value="${k}">${v.n}</option>`).join("")}</select></div>
@@ -1091,7 +1074,7 @@ function renderTabBuat() {
     <div class="err" id="se"></div>
     <div class="row">
       ${ed ? `<button type="button" class="btn sec" id="scancel_btn">Batal</button>` : ""}
-      <button class="btn" id="sbtn">${ed ? "💾 Simpan Perubahan &amp; Pratinjau" : "🖨️ Buat &amp; Pratinjau Surat"}</button>
+      <button class="btn" id="sbtn">${ed ? "Simpan Perubahan &amp; Pratinjau" : "Buat &amp; Pratinjau Surat"}</button>
     </div>
   </div>`;
   const updatePreviewNo = () => { $("#sprev").textContent = formatNomorLengkap($("#sno").value, $("#sj").value, $("#st").value); };
@@ -1350,7 +1333,7 @@ function renderTabNomor() {
           <td><input type="number" min="1" class="no-cfg" data-jk="${jk}" value="${nextVal}"></td>
           <td><code id="ex_${jk}" style="color:var(--pri);font-weight:600">${formatNomorLengkap(nextVal, jk, hariIni())}</code></td></tr>`;
       }).join("")}</tbody></table></div>
-    <div class="row"><button class="btn sec" id="btnResetNo">Reset Ikuti Riwayat</button><button class="btn" id="btnSaveNo">💾 Simpan Pengaturan Nomor</button></div>
+    <div class="row"><button class="btn sec" id="btnResetNo">Reset Ikuti Riwayat</button><button class="btn" id="btnSaveNo">Simpan Pengaturan Nomor</button></div>
   </div>`;
   document.querySelectorAll(".no-cfg").forEach(inp => {
     inp.oninput = () => { $("#ex_" + inp.dataset.jk).textContent = formatNomorLengkap(inp.value, inp.dataset.jk, hariIni()); };
@@ -1389,8 +1372,8 @@ function renderTabRiwayat() {
           list.map(r => `<tr><td>${tglIndo(r.tanggal_surat)}</td><td><b>${esc(r.nomor_lengkap)}</b></td>
             <td><span class="badge brand">${esc(JENIS[r.jenis]?.n || r.jenis)}</span>${r.detail?.nilai ? ' <span class="badge ok">+ nilai</span>' : ""}</td>
             <td>${esc(r.nama_utama)}</td><td>${esc(r.detail?.tmpt || "-")}</td>
-            <td class="act"><button class="btn sec sm" onclick="preview(riwayat.find(x=>x.id==='${r.id}'))">🖨️ Cetak Ulang</button>
-              ${canEdit() ? `<button class="btn sec sm" onclick="editSurat('${r.id}')">✏️ Edit</button><button class="btn danger sm" onclick="hapusSurat('${r.id}')">Hapus</button>` : ""}</td></tr>`).join("")
+            <td class="act"><button class="btn sec sm" onclick="preview(riwayat.find(x=>x.id==='${r.id}'))">Cetak Ulang</button>
+              ${canEdit() ? `<button class="btn sec sm" onclick="editSurat('${r.id}')">Edit</button><button class="btn danger sm" onclick="hapusSurat('${r.id}')">Hapus</button>` : ""}</td></tr>`).join("")
         }</tbody></table>`
       : `<div class="empty">Tidak ada riwayat surat yang cocok.</div>`;
     $("#rw_ft").textContent = `Menampilkan ${list.length} dari ${riwayat.length} surat`;
@@ -1492,7 +1475,7 @@ async function transkripPage() {
     <label style="margin-top:18px">Nilai Mata Pelajaran</label>${nilaiGrid("tn")}
     ${(ASET.ttd_kepsek || ASET.stempel) ? `<label style="display:flex;gap:8px;align-items:center;font-weight:500;color:var(--tx);cursor:pointer;margin-top:14px"><input type="checkbox" id="tr_dig">Sertakan tanda tangan digital &amp; stempel Kepala Sekolah</label>` : ""}
     <div class="err" id="tr_err"></div>
-    <div class="row"><button class="btn sec" id="tr_clear">Bersihkan</button><button class="btn" id="tr_go">🖨 Pratinjau &amp; Cetak</button></div>
+    <div class="row"><button class="btn sec" id="tr_clear">Bersihkan</button><button class="btn" id="tr_go">Pratinjau &amp; Cetak</button></div>
   </div>
   <div class="panel" style="margin-top:16px">
     <div class="tools"><b style="margin-right:auto">Riwayat Transkrip</b><input id="rt_q" placeholder="Cari nama / nomor / NISN..."></div>
@@ -1619,9 +1602,9 @@ async function presensiPage(tab) {
   await suratCtx(true);
   m.innerHTML = `<div class="head"><h2>Presensi Bulanan</h2></div>
   <div class="tabs">
-    <button class="tab ${presTab === "guru" ? "on" : ""}" data-pt="guru">👨‍🏫 Presensi Guru</button>
-    <button class="tab ${presTab === "siswa" ? "on" : ""}" data-pt="siswa">🎓 Presensi Siswa</button>
-    ${canEdit() ? `<button class="tab ${presTab === "urutan" ? "on" : ""}" data-pt="urutan">🔢 Urutan Guru</button>` : ""}
+    <button class="tab ${presTab === "guru" ? "on" : ""}" data-pt="guru">Presensi Guru</button>
+    <button class="tab ${presTab === "siswa" ? "on" : ""}" data-pt="siswa">Presensi Siswa</button>
+    ${canEdit() ? `<button class="tab ${presTab === "urutan" ? "on" : ""}" data-pt="urutan">Urutan Guru</button>` : ""}
   </div><div id="pr_wrap"></div>`;
   document.querySelectorAll(".tab[data-pt]").forEach(b => b.onclick = () => presensiPage(b.dataset.pt));
 
@@ -1647,7 +1630,7 @@ function formPresGuru() {
     <div class="note" style="margin-top:12px">Penandatangan: <b>Kepala Sekolah</b> ${SC.principalName ? "– " + esc(SC.principalName) : "(belum diatur)"}</div>
     ${adaTtd ? `<label style="display:flex;gap:8px;align-items:center;font-weight:500;color:var(--tx);cursor:pointer;margin-top:12px"><input type="checkbox" id="pr_dig">Sertakan tanda tangan digital &amp; stempel Kepala Sekolah</label>` : ""}
     <div class="err" id="pr_err"></div>
-    <div class="row"><button class="btn sec" id="pr_all">Pilih / kosongkan semua</button><button class="btn" id="pr_go">🖨 Pratinjau &amp; Cetak</button></div>`;
+    <div class="row"><button class="btn sec" id="pr_all">Pilih / kosongkan semua</button><button class="btn" id="pr_go">Pratinjau &amp; Cetak</button></div>`;
   $("#pr_all").onclick = () => { const c = [...document.querySelectorAll(".pr_g")], on = c.some(x => !x.checked); c.forEach(x => x.checked = on); };
   $("#pr_go").onclick = () => {
     const p = periode(), E = $("#pr_err"); E.textContent = "";
@@ -1687,7 +1670,7 @@ function formPresSiswa() {
       <div><label>NIP (opsional)</label><input id="pr_nip"></div>
     </div>
     <div class="err" id="pr_err"></div>
-    <div class="row"><button class="btn" id="pr_go">🖨 Pratinjau &amp; Cetak</button></div>`;
+    <div class="row"><button class="btn" id="pr_go">Pratinjau &amp; Cetak</button></div>`;
   const hit = () => { const k = $("#pr_kelas").value; $("#pr_cnt").textContent = k ? `${S.siswa.filter(s => s.kelas === k).length} siswa pada kelas ini` : ""; };
   $("#pr_kelas").onchange = hit; hit();
   $("#pr_pilih").onchange = () => { const g = S.guru.find(x => x.id === $("#pr_pilih").value); if (g) { $("#pr_nama").value = g.nama || ""; $("#pr_nip").value = g.nip || ""; } };
@@ -1724,7 +1707,7 @@ function renderUrutanGuru() {
         <td class="act"><button class="btn sec sm" data-mv="-1" data-idx="${i}" ${i === 0 ? "disabled" : ""}>▲</button>
           <button class="btn sec sm" data-mv="1" data-idx="${i}" ${i === list.length - 1 ? "disabled" : ""}>▼</button></td>
       </tr>`).join("")}</tbody></table></div>
-    <div class="row"><button class="btn sec" id="ur_reset">Reset Default</button><button class="btn" id="ur_save">💾 Simpan Urutan</button></div>`
+    <div class="row"><button class="btn sec" id="ur_reset">Reset Default</button><button class="btn" id="ur_save">Simpan Urutan</button></div>`
     : `<div class="empty">Belum ada data guru.</div>`}</div>`;
 
   document.querySelectorAll("[data-mv]").forEach(btn => btn.onclick = () => {
@@ -1849,7 +1832,7 @@ function drawRiwayatTr(err) {
   box.innerHTML = list.length
     ? `<table><thead><tr><th>Dicetak</th><th>Nomor</th><th>Nama</th><th>NISN</th><th>Tgl. Penetapan</th><th></th></tr></thead><tbody>${
         list.map(r => `<tr><td>${tglIndo((r.created_at || "").slice(0, 10))}</td><td><b>${esc(r.nomor || "-")}</b></td><td>${esc(r.nama)}</td><td>${esc(r.nisn || "-")}</td><td>${tglIndo(r.tgl_tetap)}</td>
-          <td class="act"><button class="btn sec sm" onclick="cetakTranskrip(riwayatTr.find(x=>x.id==='${r.id}'))">🖨️ Cetak Ulang</button>
+          <td class="act"><button class="btn sec sm" onclick="cetakTranskrip(riwayatTr.find(x=>x.id==='${r.id}'))">Cetak Ulang</button>
           <button class="btn danger sm" onclick="hapusTranskrip('${r.id}')">Hapus</button></td></tr>`).join("")
       }</tbody></table>`
     : `<div class="empty">Belum ada transkrip yang dicetak.</div>`;
@@ -1905,10 +1888,10 @@ async function pengaturanPage(tab) {
   m.innerHTML = `
   <div class="head"><h2>Pengaturan Sekolah &amp; Sistem</h2><span class="badge brand">Admin</span></div>
   <div class="tabs">
-    <button class="tab ${setTab === "sekolah" ? "on" : ""}" data-st="sekolah">🏫 Identitas Sekolah &amp; Kop</button>
-    <button class="tab ${setTab === "ttd" ? "on" : ""}" data-st="ttd">✒️ Kode Surat, TTD &amp; Stempel</button>
-    <button class="tab ${setTab === "arsip" ? "on" : ""}" data-st="arsip">💾 Arsip &amp; Cadangan Roster</button>
-    <button class="tab ${setTab === "akun" ? "on" : ""}" data-st="akun">🔐 Akun &amp; Password</button>
+    <button class="tab ${setTab === "sekolah" ? "on" : ""}" data-st="sekolah">Identitas Sekolah &amp; Kop</button>
+    <button class="tab ${setTab === "ttd" ? "on" : ""}" data-st="ttd">Kode Surat, TTD &amp; Stempel</button>
+    <button class="tab ${setTab === "arsip" ? "on" : ""}" data-st="arsip">Arsip &amp; Cadangan Roster</button>
+    <button class="tab ${setTab === "akun" ? "on" : ""}" data-st="akun">Akun &amp; Password</button>
   </div>
   <div id="set-body"></div>`;
 
@@ -1942,7 +1925,7 @@ function renderSetSekolah() {
           ${sc.govLogo ? `<img src="${esc(sc.govLogo)}" style="max-height:76px">` : `<span style="color:#94a3b8;font-size:12px">Belum ada</span>`}
         </div>
         <div class="row" style="justify-content:center;margin-top:0">
-          <label class="btn sec sm" style="margin:0;cursor:pointer">⬆ Unggah Logo<input type="file" accept="image/*" id="up_govLogo" hidden></label>
+          <label class="btn sec sm" style="margin:0;cursor:pointer">Unggah Logo<input type="file" accept="image/*" id="up_govLogo" hidden></label>
           ${sc.govLogo ? `<button class="btn danger sm" id="rm_govLogo">Hapus</button>` : ""}
         </div>
       </div>
@@ -1952,13 +1935,13 @@ function renderSetSekolah() {
           ${sc.schoolLogo ? `<img src="${esc(sc.schoolLogo)}" style="max-height:76px">` : `<span style="color:#94a3b8;font-size:12px">Belum ada</span>`}
         </div>
         <div class="row" style="justify-content:center;margin-top:0">
-          <label class="btn sec sm" style="margin:0;cursor:pointer">⬆ Unggah Logo<input type="file" accept="image/*" id="up_schoolLogo" hidden></label>
+          <label class="btn sec sm" style="margin:0;cursor:pointer">Unggah Logo<input type="file" accept="image/*" id="up_schoolLogo" hidden></label>
           ${sc.schoolLogo ? `<button class="btn danger sm" id="rm_schoolLogo">Hapus</button>` : ""}
         </div>
       </div>
     </div>
     <div class="err" id="sc_err"></div>
-    <div class="row"><button class="btn" id="sc_save">💾 Simpan Identitas Sekolah</button></div>
+    <div class="row"><button class="btn" id="sc_save">Simpan Identitas Sekolah</button></div>
   </div>`;
 
   const bindLogo = (key) => {
@@ -2002,7 +1985,7 @@ function renderSetSekolah() {
 function renderSetTtd() {
   const kartu = (kode, judul, ket) => `<div class="panel pad"><h3 class="ph">${judul}</h3><p class="pm">${ket}</p>
     <div class="softbox" style="text-align:center;min-height:110px;display:grid;place-items:center;background:#fff">${ASET[kode] ? `<img src="${esc(ASET[kode])}" style="max-height:100px;max-width:100%" alt="">` : `<span style="color:#888">Belum ada gambar</span>`}</div>
-    <div class="row" style="justify-content:space-between;align-items:center"><label class="btn sec sm" style="margin:0;cursor:pointer">⬆ Unggah gambar<input type="file" accept="image/png,image/jpeg" data-up="${kode}" hidden></label>${ASET[kode] ? `<button class="btn danger sm" data-rm="${kode}">Hapus</button>` : ""}</div></div>`;
+    <div class="row" style="justify-content:space-between;align-items:center"><label class="btn sec sm" style="margin:0;cursor:pointer">Unggah gambar<input type="file" accept="image/png,image/jpeg" data-up="${kode}" hidden></label>${ASET[kode] ? `<button class="btn danger sm" data-rm="${kode}">Hapus</button>` : ""}</div></div>`;
 
   $("#set-body").innerHTML = `
   <div class="space-y-4">
@@ -2011,7 +1994,7 @@ function renderSetTtd() {
       <p class="pm">Digunakan di tengah nomor surat resmi (contoh: <code>001/400.3.5.8/<b>UPT/SMPN.STP-5/RB</b>/XII/2026</code>).</p>
       <div class="grid" style="align-items:end">
         <div><label>Kode Identitas Sekolah pada Nomor Surat *</label><input id="set_kode_surat" value="${esc(S.set.kode_surat || "UPT/SMPN.STP-5/RB")}"></div>
-        <div><button class="btn" id="btn_save_kode">💾 Simpan Kode Surat</button></div>
+        <div><button class="btn" id="btn_save_kode">Simpan Kode Surat</button></div>
       </div>
     </div>
     <div class="grid">
@@ -2056,14 +2039,14 @@ function renderSetArsip() {
       <p class="pm">Simpan kondisi roster saat ini (jadwal, mapel, guru, rombel, jam) ke database sebelum mengganti semester atau merombak jadwal.</p>
       <div class="grid" style="align-items:end">
         <div><label>Nama Arsip / Semester *</label><input id="ar_label" value="${esc(SC.academicYear || "2026/2027 - Semester Ganjil")}"></div>
-        <div><button class="btn" id="ar_save">📌 Simpan Snapshot ke Server</button></div>
+        <div><button class="btn" id="ar_save">Simpan Snapshot ke Server</button></div>
       </div>
     </div>
 
     <div class="panel">
       <div class="tools"><b style="margin-right:auto">Daftar Arsip Roster Tersimpan (${list.length})</b>
-        <button class="btn sec sm" id="ar_exp">⬇ Ekspor JSON</button>
-        <label class="btn sec sm" style="margin:0;cursor:pointer">⬆ Impor JSON<input type="file" accept=".json" id="ar_imp" hidden></label>
+        <button class="btn sec sm" id="ar_exp">Ekspor JSON</button>
+        <label class="btn sec sm" style="margin:0;cursor:pointer">Impor JSON<input type="file" accept=".json" id="ar_imp" hidden></label>
       </div>
       <div class="tw">${list.length ? `<table><thead><tr><th>Tanggal Simpan</th><th>Nama Arsip</th><th>Rombel</th><th></th></tr></thead><tbody>
         ${list.map(it => `<tr>
@@ -2071,7 +2054,7 @@ function renderSetArsip() {
           <td><b>${esc(it.label)}</b></td>
           <td><span class="badge brand">${esc(it.rombelCount || "-")} Rombel</span></td>
           <td class="act">
-            <button class="btn sec sm" data-ar-load="${esc(it.key)}">↺ Muat ke Roster Aktif</button>
+            <button class="btn sec sm" data-ar-load="${esc(it.key)}">Muat ke Roster Aktif</button>
             <button class="btn danger sm" data-ar-del="${esc(it.key)}">Hapus</button>
           </td>
         </tr>`).join("")}</tbody></table>` : `<div class="empty">Belum ada arsip roster yang disimpan.</div>`}

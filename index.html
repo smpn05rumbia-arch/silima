@@ -11,14 +11,17 @@
     tailwind.config = {
       theme: {
         extend: {
-          fontFamily: { sans: ['Inter', 'Segoe UI', 'system-ui', 'sans-serif'] },
+          fontFamily: { sans: ['Onest', 'Segoe UI', 'system-ui', 'sans-serif'], mono: ['Onest', 'Segoe UI', 'system-ui', 'sans-serif'] },
+          borderRadius: { lg: '7px', xl: '9px', '2xl': '12px' },
+          boxShadow: { sm: 'none' },
           colors: {
+            // Biru tua seragam putih-biru
             brand: {
-              50: '#eef4ff', 100: '#dbe7ff', 200: '#bcd1ff', 300: '#8fb1fb',
-              400: '#5d8af3', 500: '#3a68e6', 600: '#2550c8', 700: '#1d3fa3',
-              800: '#193381', 900: '#10245c', 950: '#0b1a42'
+              50: '#eff4fa', 100: '#dce7f3', 200: '#bccfe5', 300: '#8dadd0',
+              400: '#5a85b5', 500: '#33659d', 600: '#1f4e8c', 700: '#173d70',
+              800: '#143258', 900: '#102745', 950: '#0b1b31'
             },
-            accent: { 500: '#10b981', 600: '#059669' }
+            accent: { 500: '#f3b93c', 600: '#d99a14' }
           }
         }
       }
@@ -33,7 +36,7 @@
   <style id="print-dyn-style"></style>
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="min-h-screen bg-slate-100 text-slate-900">
+<body class="min-h-screen text-slate-900">
 
   <!-- GLOBAL FLOATING TOAST -->
   <div id="global-toast" class="fixed bottom-5 right-5 z-[95] max-w-md w-[calc(100vw-2.5rem)] sm:w-auto hidden">
@@ -50,60 +53,32 @@
   </div>
 
   <!-- AUTH LOADING / LOGIN SCREEN -->
-  <div id="auth-screen" class="login-bg fixed inset-0 z-[90] overflow-y-auto">
-    <div class="login-grid absolute inset-0 pointer-events-none"></div>
-    <div class="relative min-h-full flex flex-col items-center justify-center p-4 sm:p-8">
-      <div class="w-full max-w-4xl grid lg:grid-cols-5 rounded-3xl overflow-hidden shadow-2xl shadow-black/35 ring-1 ring-white/10">
-        <!-- Hero Panel -->
-        <div class="lg:col-span-3 p-7 sm:p-10 text-white flex flex-col justify-between gap-8 bg-gradient-to-br from-brand-900/95 via-brand-900/90 to-brand-950/95">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-xl bg-white/15 ring-1 ring-white/25 flex items-center justify-center overflow-hidden">
-              <img id="login-logo-img" src="" alt="Logo" class="w-full h-full object-contain bg-white p-1 hidden">
-              <i id="login-logo-fallback" data-lucide="school" class="w-6 h-6 text-white"></i>
-            </div>
-            <div>
-              <p class="text-base font-extrabold tracking-tight leading-tight">SILIMA &amp; ROSTER TERPADU</p>
-              <p id="login-school-name" class="text-xs text-brand-200">UPT SMP Negeri Satap 5 Rumbia</p>
-            </div>
-          </div>
-
-          <div class="space-y-5">
-            <div class="space-y-2.5">
-              <h2 class="text-3xl font-extrabold leading-tight tracking-tight">
-                Portal Administrasi &amp;<br><span class="text-brand-300">Jadwal Sekolah</span>
-              </h2>
-              <p class="text-sm text-brand-100/90 max-w-md leading-relaxed">
-                Satu aplikasi terpadu untuk pengelolaan Roster Pelajaran, Data Guru &amp; Siswa, Persuratan, Pembuatan SK, Transkrip Nilai, dan Presensi Bulanan.
-              </p>
-            </div>
-            <div class="grid grid-cols-2 gap-2.5 text-xs">
-              <div class="bg-white/10 border border-white/10 rounded-xl p-3">
-                <p class="font-bold text-white flex items-center gap-1.5"><i data-lucide="calendar-days" class="w-3.5 h-3.5 text-emerald-300"></i> Roster &amp; Bentrok</p>
-                <p class="text-brand-200 mt-1 leading-relaxed">Matriks rombel, deteksi bentrok otomatis &amp; audit JP.</p>
-              </div>
-              <div class="bg-white/10 border border-white/10 rounded-xl p-3">
-                <p class="font-bold text-white flex items-center gap-1.5"><i data-lucide="file-text" class="w-3.5 h-3.5 text-sky-300"></i> Surat, SK &amp; Transkrip</p>
-                <p class="text-brand-200 mt-1 leading-relaxed">SK Pembagian Tugas otomatis tarik dari jadwal Roster.</p>
-              </div>
-              <div class="bg-white/10 border border-white/10 rounded-xl p-3">
-                <p class="font-bold text-white flex items-center gap-1.5"><i data-lucide="users" class="w-3.5 h-3.5 text-amber-300"></i> Master Terintegrasi</p>
-                <p class="text-brand-200 mt-1 leading-relaxed">Data Guru &amp; Siswa tersinkron di seluruh modul.</p>
-              </div>
-              <div class="bg-white/10 border border-white/10 rounded-xl p-3">
-                <p class="font-bold text-white flex items-center gap-1.5"><i data-lucide="printer" class="w-3.5 h-3.5 text-purple-300"></i> Siap Cetak F4/A4</p>
-                <p class="text-brand-200 mt-1 leading-relaxed">Kop resmi, TTD digital &amp; presensi bulanan otomatis.</p>
-              </div>
-            </div>
-          </div>
-
-          <p class="text-[11px] text-brand-200/80">© <span id="login-year">2026</span> UPT SMP Negeri Satap 5 Rumbia, Kabupaten Jeneponto</p>
+  <div id="auth-screen" class="masuk fixed inset-0 z-[90] overflow-y-auto">
+    <div class="masuk-isi">
+      <div class="masuk-alam">
+        <svg class="masuk-gunung" viewBox="0 370 700 430" preserveAspectRatio="none" aria-hidden="true">
+          <path fill="#bdd0e5" d="M0 560C70 540 120 500 185 470C235 446 270 432 318 398C346 378 366 380 392 402C440 442 500 462 560 506C610 540 660 548 700 552V800H0Z"/>
+          <path fill="#6f94bf" d="M0 640C90 620 150 574 235 562C320 550 370 604 450 600C540 594 610 540 700 520V800H0Z"/>
+        </svg>
+        <svg width="0" height="0" class="absolute" aria-hidden="true"><clipPath id="bukit" clipPathUnits="objectBoundingBox"><path d="M0 .3125C.157 0 .3 .1 .457 .275C.6286 .4625 .8 .175 1 0V1H0Z"/></clipPath></svg>
+        <div class="kain masuk-bukit" aria-hidden="true"></div>
+        <div class="masuk-sekolah">
+          <span class="masuk-logo">
+            <img id="login-logo-img" src="" alt="Logo sekolah" class="hidden">
+            <i id="login-logo-fallback" data-lucide="school" class="w-6 h-6"></i>
+          </span>
+          <span id="login-school-name">UPT SMP Negeri Satap 5 Rumbia</span>
         </div>
-
-        <!-- Login Form -->
-        <div class="lg:col-span-2 bg-white p-7 sm:p-10 flex flex-col justify-center">
-          <div class="mb-6">
-            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Masuk Portal</h1>
-            <p class="text-xs sm:text-sm text-slate-500 mt-1">Gunakan akun sekolah Anda untuk mengakses data &amp; layanan.</p>
+        <div class="masuk-judul">
+          <p class="masuk-nama">SILIMA</p>
+          <p class="masuk-ket">Roster, surat, SK, presensi, dan data sekolah dalam satu tempat.</p>
+        </div>
+      </div>
+      <div class="masuk-form">
+        <div class="masuk-form-isi">
+          <div class="mb-7">
+            <h1 class="text-[28px] font-bold text-slate-900 leading-tight">Masuk</h1>
+            <p class="text-sm text-slate-600 mt-1.5">Gunakan akun sekolah Anda.</p>
           </div>
 
           <div id="auth-checking" class="py-10 flex flex-col items-center gap-3 text-xs text-slate-500 font-semibold">
@@ -116,26 +91,27 @@
 
           <form id="login-form" class="space-y-4 hidden">
             <div>
-              <label for="em" class="block text-[11px] font-semibold text-slate-600 mb-1.5 tracking-wide">Username atau Email</label>
+              <label for="em" class="block text-[13px] font-medium text-slate-700 mb-1.5">Username atau Email</label>
               <input id="em" type="text" required placeholder="guru atau admin" autocomplete="username" autocapitalize="none" spellcheck="false"
-                     class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 shadow-sm">
+                     class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-800 placeholder:text-slate-400 shadow-sm">
             </div>
             <div>
-              <label for="pw" class="block text-[11px] font-semibold text-slate-600 mb-1.5 tracking-wide">Kata Sandi</label>
+              <label for="pw" class="block text-[13px] font-medium text-slate-700 mb-1.5">Kata Sandi</label>
               <div class="relative">
                 <input id="pw" type="password" required placeholder="Masukkan kata sandi" autocomplete="current-password"
-                       class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 pr-16 text-sm text-slate-800 placeholder:text-slate-400 shadow-sm">
-                <button type="button" id="toggle-pw" class="absolute inset-y-0 right-0 px-3 text-[11px] font-semibold text-slate-500 hover:text-brand-700">Lihat</button>
+                       class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-3 pr-16 text-sm text-slate-800 placeholder:text-slate-400 shadow-sm">
+                <button type="button" id="toggle-pw" class="absolute inset-y-0 right-0 px-3 text-[13px] font-medium text-slate-600 hover:text-brand-700">Lihat</button>
               </div>
             </div>
             <p id="le" role="alert" class="text-xs text-rose-700 font-medium bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 hidden"></p>
             <button type="submit" id="lb"
                     class="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-brand-700 hover:bg-brand-800 disabled:opacity-60 px-4 py-3 text-sm font-semibold text-white shadow-sm transition">
-              <span>Masuk ke Portal</span>
+              <span>Masuk</span>
             </button>
           </form>
 
-          <p class="mt-6 text-[11px] text-slate-400 leading-relaxed">Lupa kata sandi? Hubungi admin sekolah.</p>
+          <p class="mt-6 text-[13px] text-slate-600">Lupa kata sandi? Hubungi admin sekolah.</p>
+          <p class="mt-10 text-xs text-slate-500">© <span id="login-year">2026</span> UPT SMP Negeri Satap 5 Rumbia, Kabupaten Jeneponto</p>
         </div>
       </div>
     </div>
@@ -147,88 +123,86 @@
     <div id="sidebar-backdrop" onclick="toggleMobileMenu(false)" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden lg:hidden"></div>
 
     <!-- SIDEBAR -->
-    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-brand-950 text-brand-100 flex flex-col border-r border-white/10 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-white text-slate-700 flex flex-col border-r border-slate-200 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
+      <div class="kain kain-tepi" aria-hidden="true"></div>
       <!-- Brand -->
-      <div class="h-16 px-4 flex items-center gap-3 border-b border-white/10 shrink-0">
-        <div class="w-9 h-9 rounded-xl bg-white text-brand-900 flex items-center justify-center overflow-hidden shadow-sm shrink-0">
-          <img id="sb-logo-img" src="" alt="" class="w-full h-full object-contain p-0.5 hidden">
-          <span id="sb-logo-fallback" class="font-extrabold text-base">S</span>
+      <div class="h-16 px-4 flex items-center gap-3 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-brand-700 text-white flex items-center justify-center overflow-hidden shrink-0">
+          <img id="sb-logo-img" src="" alt="" class="w-full h-full object-contain bg-white hidden">
+          <span id="sb-logo-fallback" class="font-bold text-base">S</span>
         </div>
         <div class="min-w-0 flex-1">
-          <div class="font-extrabold text-sm text-white tracking-wide leading-tight truncate">SILIMA TERPADU</div>
-          <div id="sb-school-short" class="text-[11px] text-brand-300 truncate">UPT SMPN Satap 5 Rumbia</div>
+          <div class="font-bold text-[17px] text-brand-800 leading-tight truncate">SILIMA</div>
+          <div id="sb-school-short" class="text-xs text-slate-500 truncate">UPT SMPN Satap 5 Rumbia</div>
         </div>
-        <button type="button" onclick="toggleMobileMenu(false)" class="lg:hidden p-1 text-brand-200 hover:text-white">
+        <button type="button" onclick="toggleMobileMenu(false)" class="lg:hidden p-1 text-slate-500 hover:text-slate-900">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
       <!-- Navigation Groups -->
-      <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-3 py-4 space-y-5 text-[13px]">
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-3 py-4 space-y-5 text-sm">
         <div>
-          <p class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-brand-400">Utama</p>
           <div class="space-y-1">
-            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium transition" data-p="beranda">
-              <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="beranda">
+              <i data-lucide="layout-dashboard" class="w-[18px] h-[18px] shrink-0"></i>
               <span class="flex-1 text-left">Beranda</span>
             </button>
           </div>
         </div>
 
         <div>
-          <p class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-brand-400">Akademik &amp; Jadwal</p>
+          <p class="px-3 mb-1.5 text-xs font-medium text-slate-500">Akademik &amp; Jadwal</p>
           <div class="space-y-1">
-            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium transition" data-p="roster">
-              <i data-lucide="calendar-range" class="w-4 h-4 shrink-0"></i>
+            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="roster">
+              <i data-lucide="calendar-range" class="w-[18px] h-[18px] shrink-0"></i>
               <span class="flex-1 text-left">Roster Pelajaran</span>
               <span id="nav-conflict-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white">0</span>
             </button>
-            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium transition" data-p="presensi">
-              <i data-lucide="clipboard-check" class="w-4 h-4 shrink-0"></i>
+            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="presensi">
+              <i data-lucide="clipboard-check" class="w-[18px] h-[18px] shrink-0"></i>
               <span class="flex-1 text-left">Presensi Bulanan</span>
             </button>
           </div>
         </div>
 
         <div>
-          <p class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-brand-400">Data Master</p>
+          <p class="px-3 mb-1.5 text-xs font-medium text-slate-500">Data Master</p>
           <div class="space-y-1">
-            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium transition" data-p="siswa">
-              <i data-lucide="graduation-cap" class="w-4 h-4 shrink-0"></i>
+            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="siswa">
+              <i data-lucide="graduation-cap" class="w-[18px] h-[18px] shrink-0"></i>
               <span class="flex-1 text-left">Data Siswa</span>
             </button>
-            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium transition" data-p="guru">
-              <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="guru">
+              <i data-lucide="users" class="w-[18px] h-[18px] shrink-0"></i>
               <span class="flex-1 text-left">Data Guru</span>
             </button>
           </div>
         </div>
 
         <div>
-          <p class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-brand-400">Administrasi &amp; Cetak</p>
+          <p class="px-3 mb-1.5 text-xs font-medium text-slate-500">Administrasi &amp; Cetak</p>
           <div class="space-y-1">
-            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium transition" data-p="surat">
-              <i data-lucide="mail" class="w-4 h-4 shrink-0"></i>
+            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="surat">
+              <i data-lucide="mail" class="w-[18px] h-[18px] shrink-0"></i>
               <span class="flex-1 text-left">Persuratan</span>
             </button>
-            <button type="button" class="nav-item admin-only hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium transition" data-p="sk">
-              <i data-lucide="file-signature" class="w-4 h-4 shrink-0"></i>
+            <button type="button" class="nav-item admin-only hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="sk">
+              <i data-lucide="file-signature" class="w-[18px] h-[18px] shrink-0"></i>
               <span class="flex-1 text-left">Pembuatan SK</span>
-              <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-brand-200 font-semibold">Admin</span>
             </button>
-            <button type="button" class="nav-item admin-only hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium transition" data-p="transkrip">
-              <i data-lucide="award" class="w-4 h-4 shrink-0"></i>
+            <button type="button" class="nav-item admin-only hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="transkrip">
+              <i data-lucide="award" class="w-[18px] h-[18px] shrink-0"></i>
               <span class="flex-1 text-left">Transkrip Nilai</span>
-              <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-brand-200 font-semibold">Admin</span>
             </button>
           </div>
         </div>
 
         <div class="admin-only hidden">
-          <p class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-brand-400">Sistem</p>
+          <p class="px-3 mb-1.5 text-xs font-medium text-slate-500">Sistem</p>
           <div class="space-y-1">
-            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium transition" data-p="pengaturan">
-              <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
+            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="pengaturan">
+              <i data-lucide="settings" class="w-[18px] h-[18px] shrink-0"></i>
               <span class="flex-1 text-left">Pengaturan Sekolah</span>
             </button>
           </div>
@@ -236,15 +210,15 @@
       </nav>
 
       <!-- User Profile Footer -->
-      <div class="p-3.5 border-t border-white/10 bg-black/15 shrink-0">
+      <div class="p-3.5 border-t border-slate-200 shrink-0">
         <div class="flex items-center gap-2.5 mb-2.5">
-          <div class="w-8 h-8 rounded-full bg-brand-600 text-white font-bold text-xs flex items-center justify-center shrink-0" id="me-avatar">U</div>
+          <div class="w-8 h-8 rounded-full bg-brand-100 text-brand-800 font-bold text-xs flex items-center justify-center shrink-0" id="me-avatar">U</div>
           <div class="min-w-0 flex-1">
-            <div id="me-name" class="text-xs font-bold text-white truncate">Pengguna</div>
-            <div id="me-role" class="text-[10px] uppercase tracking-wider text-brand-300 font-semibold">GURU</div>
+            <div id="me-name" class="text-[13px] font-semibold text-slate-900 truncate">Pengguna</div>
+            <div id="me-role" class="text-xs text-slate-500">GURU</div>
           </div>
         </div>
-        <button type="button" id="lo" class="w-full py-1.5 px-3 rounded-lg bg-white/10 hover:bg-rose-500/25 hover:text-rose-200 text-xs font-semibold text-brand-100 border border-white/15 flex items-center justify-center gap-1.5 transition">
+        <button type="button" id="lo" class="w-full py-1.5 px-3 rounded-lg bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-[13px] font-medium text-slate-700 border border-slate-300 flex items-center justify-center gap-1.5 transition">
           <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
           <span>Keluar</span>
         </button>
@@ -254,14 +228,14 @@
     <!-- MAIN COLUMN -->
     <div class="flex-1 min-w-0 flex flex-col">
       <!-- TOPBAR -->
-      <header class="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3">
+      <header class="sticky top-0 z-30 h-14 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
           <button type="button" onclick="toggleMobileMenu(true)" class="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100">
             <i data-lucide="menu" class="w-5 h-5"></i>
           </button>
           <div class="min-w-0">
-            <h1 id="top-title" class="text-sm sm:text-base font-extrabold text-slate-900 truncate">Beranda</h1>
-            <p id="top-sub" class="text-[11px] text-slate-500 truncate">UPT SMP Negeri Satap 5 Rumbia • TP 2026/2027</p>
+            <h1 id="top-title" class="lg:hidden text-base font-bold text-slate-900 truncate leading-tight">Beranda</h1>
+            <p id="top-sub" class="text-xs lg:text-sm text-slate-600 truncate">UPT SMP Negeri Satap 5 Rumbia, tahun pelajaran 2026/2027</p>
           </div>
         </div>
 
@@ -281,7 +255,7 @@
       </header>
 
       <!-- PAGE CONTENT -->
-      <div class="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+      <div class="flex-1 p-4 sm:p-7 max-w-[1440px] w-full mx-auto">
         <!-- SILIMA PAGES -->
         <main id="main" class="silima-wrap"></main>
 
@@ -294,7 +268,7 @@
               <span>Terdeteksi <strong class="font-extrabold text-amber-900" x-text="conflicts.length"></strong> bentrok jadwal mengajar guru!</span>
             </div>
             <button type="button" @click="activeTab = 'master-data'; $nextTick(() => document.getElementById('conflict-section')?.scrollIntoView({behavior:'smooth'}))" class="px-3 py-1 bg-amber-200/80 hover:bg-amber-300 text-amber-950 font-bold rounded-lg text-xs transition">
-              Lihat Rincian Bentrok &rarr;
+              Lihat rincian bentrok
             </button>
           </div>
 
@@ -303,19 +277,19 @@
             <div class="flex items-center gap-1.5 overflow-x-auto">
               <button type="button" @click="activeTab = 'master'" :class="activeTab === 'master' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'" class="px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition">
                 <i data-lucide="grid" class="w-4 h-4"></i>
-                <span>1. Master Matriks</span>
+                <span>Master Matriks</span>
               </button>
               <button type="button" @click="activeTab = 'kelas'" :class="activeTab === 'kelas' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'" class="px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition">
                 <i data-lucide="layout-grid" class="w-4 h-4"></i>
-                <span>2. Jadwal Per Kelas</span>
+                <span>Jadwal Per Kelas</span>
               </button>
               <button type="button" @click="activeTab = 'guru'" :class="activeTab === 'guru' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'" class="px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition">
                 <i data-lucide="user-check" class="w-4 h-4"></i>
-                <span>3. Jadwal Per Guru</span>
+                <span>Jadwal Per Guru</span>
               </button>
               <button type="button" @click="activeTab = 'master-data'" :class="activeTab === 'master-data' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'" class="px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition">
                 <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
-                <span>4. Rekap Beban &amp; Master</span>
+                <span>Rekap Beban &amp; Master</span>
                 <template x-if="conflicts.length > 0">
                   <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-rose-500 text-white font-bold" x-text="conflicts.length"></span>
                 </template>
@@ -336,11 +310,11 @@
                     <button type="button" @click="setWorkDays(5)" :class="workDays === 5 ? 'bg-white text-brand-700 font-bold shadow-sm' : 'text-slate-600 hover:text-slate-900'" class="px-2.5 py-1 rounded-md transition">5 Hari (9 JP)</button>
                     <button type="button" @click="setWorkDays(6)" :class="workDays === 6 ? 'bg-white text-brand-700 font-bold shadow-sm' : 'text-slate-600 hover:text-slate-900'" class="px-2.5 py-1 rounded-md transition">6 Hari (8 JP)</button>
                   </div>
-                  <button type="button" @click="openRombelModal()" class="px-2.5 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 rounded-lg text-xs font-bold flex items-center gap-1 transition" title="Atur Rombel Kelas">
+                  <button type="button" @click="openRombelModal()" class="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-bold flex items-center gap-1 transition" title="Atur Rombel Kelas">
                     <i data-lucide="layers" class="w-3.5 h-3.5"></i>
                     <span>Rombel (<span x-text="classes.length"></span>)</span>
                   </button>
-                  <button type="button" @click="openTimeModal()" class="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold flex items-center gap-1 transition" title="Atur Jam KBM & Istirahat">
+                  <button type="button" @click="openTimeModal()" class="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-bold flex items-center gap-1 transition" title="Atur Jam KBM & Istirahat">
                     <i data-lucide="clock" class="w-3.5 h-3.5"></i>
                     <span>Jam &amp; Istirahat</span>
                   </button>
@@ -362,8 +336,8 @@
                 </h2>
                 <p class="text-xs text-slate-500 mt-0.5">
                   TP <strong class="text-slate-700" x-text="schoolConfig.academicYear"></strong> •
-                  <strong class="text-purple-700" x-text="classes.length + ' Rombel'"></strong> (<span x-text="classes.join(', ')"></span>) •
-                  <strong class="text-brand-700" x-text="workDays + ' Hari Kerja (' + (workDays === 5 ? '9 JP/hari' : '8 JP/hari') + ', Jumat 6 JP)'"></strong> •
+                  <strong class="text-slate-700" x-text="classes.length + ' Rombel'"></strong> (<span x-text="classes.join(', ')"></span>) •
+                  <strong class="text-slate-700" x-text="workDays + ' Hari Kerja (' + (workDays === 5 ? '9 JP/hari' : '8 JP/hari') + ', Jumat 6 JP)'"></strong> •
                   <span x-text="timeConfig.jpDuration + ' Menit/JP'"></span>
                   <span x-show="unlocked" class="text-emerald-700 font-semibold"> • Klik sel untuk isi/ubah jadwal</span>
                 </p>
@@ -422,10 +396,10 @@
                           </template>
 
                           <template x-if="item.type === 'BREAK'">
-                            <td :colspan="classes.length + 2" class="bg-indigo-50 text-indigo-900 p-2 text-center border-r border-slate-200 font-semibold border-y border-indigo-200">
+                            <td :colspan="classes.length + 2" class="bg-slate-100 text-slate-700 p-2 text-center border-r border-slate-200 font-semibold border-y border-slate-200">
                               <div class="flex items-center justify-center gap-2">
                                 <span class="font-extrabold uppercase tracking-wide" x-text="item.name"></span>
-                                <span class="text-[11px] bg-indigo-200/80 text-indigo-900 px-2 py-0.5 rounded font-mono font-bold" x-text="item.timeLabel"></span>
+                                <span class="text-[11px] bg-white text-slate-700 px-2 py-0.5 rounded font-mono font-bold" x-text="item.timeLabel"></span>
                               </div>
                             </td>
                           </template>
@@ -535,9 +509,9 @@
                 <tbody>
                   <template x-for="rowItem in getUnifiedPrintRows()" :key="rowItem.rowKey">
                     <tr>
-                      <td class="border border-slate-300 p-2 text-center font-bold" :class="rowItem.isBreak ? 'bg-indigo-50 text-indigo-900 text-[10px] uppercase' : 'bg-slate-50 text-slate-900'" x-text="rowItem.isBreak ? rowItem.name : rowItem.period"></td>
+                      <td class="border border-slate-300 p-2 text-center font-bold" :class="rowItem.isBreak ? 'bg-slate-100 text-slate-700 text-[10px] uppercase' : 'bg-slate-50 text-slate-900'" x-text="rowItem.isBreak ? rowItem.name : rowItem.period"></td>
                       <template x-for="day in activeDays" :key="day">
-                        <td class="border border-slate-300 p-2 text-center" :class="rowItem.isBreak ? 'bg-indigo-50/40' : ''">
+                        <td class="border border-slate-300 p-2 text-center" :class="rowItem.isBreak ? 'bg-slate-50' : ''">
                           <template x-if="rowItem.isBreak">
                             <div x-data="{ bInfo: getDayBreakBySlot(day, rowItem.breakIndex) }">
                               <template x-if="bInfo">
@@ -635,9 +609,9 @@
                 <tbody>
                   <template x-for="rowItem in getUnifiedPrintRows()" :key="rowItem.rowKey">
                     <tr>
-                      <td class="border border-slate-300 p-2 text-center font-bold" :class="rowItem.isBreak ? 'bg-indigo-50 text-indigo-900 text-[10px] uppercase' : 'bg-slate-50 text-slate-900'" x-text="rowItem.isBreak ? rowItem.name : rowItem.period"></td>
+                      <td class="border border-slate-300 p-2 text-center font-bold" :class="rowItem.isBreak ? 'bg-slate-100 text-slate-700 text-[10px] uppercase' : 'bg-slate-50 text-slate-900'" x-text="rowItem.isBreak ? rowItem.name : rowItem.period"></td>
                       <template x-for="day in activeDays" :key="day">
-                        <td class="border border-slate-300 p-2 text-center" :class="rowItem.isBreak ? 'bg-indigo-50/40' : ''">
+                        <td class="border border-slate-300 p-2 text-center" :class="rowItem.isBreak ? 'bg-slate-50' : ''">
                           <template x-if="rowItem.isBreak">
                             <div x-data="{ bInfo: getDayBreakBySlot(day, rowItem.breakIndex) }">
                               <template x-if="bInfo">
@@ -983,7 +957,7 @@
                       </button>
                     </template>
                   </div>
-                  <div class="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-indigo-200 text-[11px]">
+                  <div class="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-slate-200 text-[11px]">
                     <span>Hari: <strong x-text="selectedBreakDay"></strong></span>
                     <div class="flex gap-1.5">
                       <button type="button" @click="copyBreaksToTargets(['Selasa','Rabu','Kamis','Sabtu'])" class="px-2 py-1 bg-indigo-100 text-indigo-900 font-bold rounded">Salin ke Sel–Kam &amp; Sab</button>

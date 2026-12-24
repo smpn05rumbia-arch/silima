@@ -344,9 +344,9 @@ async function skPage(activeTab){
 
   m.innerHTML = `<div class="head"><h2>Pembuatan Surat Keputusan (SK)</h2><span class="badge">Khusus Admin</span></div>
   <div class="tabs">
-    <button class="tab ${skTab === "buat" ? "on" : ""}" data-skt="buat">✍️ Buat SK Baru</button>
-    <button class="tab ${skTab === "nomor" ? "on" : ""}" data-skt="nomor">🔢 Atur Nomor SK</button>
-    <button class="tab ${skTab === "riwayat" ? "on" : ""}" data-skt="riwayat">🗂️ Riwayat SK (${riwayatSk.length})</button>
+    <button class="tab ${skTab === "buat" ? "on" : ""}" data-skt="buat">Buat SK Baru</button>
+    <button class="tab ${skTab === "nomor" ? "on" : ""}" data-skt="nomor">Atur Nomor SK</button>
+    <button class="tab ${skTab === "riwayat" ? "on" : ""}" data-skt="riwayat">Riwayat SK (${riwayatSk.length})</button>
   </div>
   <div id="sk-body"></div>`;
 
@@ -366,7 +366,7 @@ function renderSkTabBuat(){
   <div class="panel pad">
     ${editingSk ? `<div class="note" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
       <span><b>Mode Edit SK:</b> Mengubah SK nomor <b>${esc(editingSk.nomor_lengkap)}</b></span>
-      <button type="button" class="btn sec sm" id="sk_cancel_edit">✕ Batal Edit</button>
+      <button type="button" class="btn sec sm" id="sk_cancel_edit">Batal Edit</button>
     </div>` : ""}
     <div class="grid">
       <div><label>Jenis SK Sekolah *</label>
@@ -404,7 +404,7 @@ function renderSkTabBuat(){
     <div class="sk-sec">
       <div class="sk-sec-head">
         <b>Judul &amp; Konsiderans SK (dapat disesuaikan)</b>
-        <button type="button" class="btn sec sm" id="sk_reset_tpl">↺ Muat Ulang Template</button>
+        <button type="button" class="btn sec sm" id="sk_reset_tpl">Muat Ulang Template</button>
       </div>
       <label style="margin-top:4px">Tentang (Judul SK) *</label>
       <input id="sk_tentang" type="text" value="${esc(d.tentang)}">
@@ -441,8 +441,8 @@ function renderSkTabBuat(){
     <div class="err" id="sk_err"></div>
     <div class="row">
       ${editingSk ? `<button type="button" class="btn sec" id="sk_cancel_btn">Batal</button>` : ""}
-      <button type="button" class="btn sec" id="sk_preview_only">👁️ Pratinjau Tanpa Simpan</button>
-      <button type="button" class="btn" id="sk_save">${editingSk ? "💾 Simpan Perubahan &amp; Cetak SK" : "💾 Simpan ke Riwayat &amp; Cetak SK"}</button>
+      <button type="button" class="btn sec" id="sk_preview_only">Pratinjau Tanpa Simpan</button>
+      <button type="button" class="btn" id="sk_save">${editingSk ? "Simpan Perubahan &amp; Cetak SK" : "Simpan ke Riwayat &amp; Cetak SK"}</button>
     </div>
   </div>`;
 
@@ -594,8 +594,8 @@ function renderBuilderPembagian(guruOpts){
     <div class="sk-sec-head">
       <b>Lampiran I — Pembagian Tugas Mengajar Guru (<span id="sk_tot_jam">0</span> JP)</b>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${window.ROSTER ? `<button type="button" class="btn sm" id="sk_m_roster" style="background:#059669">📅 Tarik Jadwal dari Roster</button>` : ""}
-        ${S.guru.length ? `<button type="button" class="btn sec sm" id="sk_m_all">⬇ Muat Semua Data Guru</button>` : ""}
+        ${window.ROSTER ? `<button type="button" class="btn sm" id="sk_m_roster">Tarik Jadwal dari Roster</button>` : ""}
+        ${S.guru.length ? `<button type="button" class="btn sec sm" id="sk_m_all">Muat Semua Data Guru</button>` : ""}
         <button type="button" class="btn sec sm" id="sk_m_add">+ Tambah Baris</button>
       </div>
     </div>
@@ -1048,7 +1048,7 @@ function renderSkTabNomor(){
     </table></div>
     <div class="row">
       <button class="btn sec" id="skBtnResetNo">Reset Ikuti Riwayat</button>
-      <button class="btn" id="skBtnSaveNo">💾 Simpan Pengaturan Nomor SK</button>
+      <button class="btn" id="skBtnSaveNo">Simpan Pengaturan Nomor SK</button>
     </div>
   </div>`;
 
@@ -1099,9 +1099,9 @@ function renderSkTabRiwayat(){
             <td><span class="badge">${esc(SK_JENIS[r.jenis]?.n || r.jenis)}</span></td>
             <td>${esc(r.nama_utama)}</td>
             <td class="act">
-              <button class="btn sec sm" data-sk-act="cetak" data-id="${esc(r.id)}">🖨️ Cetak Ulang</button>
-              <button class="btn sec sm" data-sk-act="edit" data-id="${esc(r.id)}">✏️ Edit</button>
-              <button class="btn sec sm" data-sk-act="salin" data-id="${esc(r.id)}">📋 Salin</button>
+              <button class="btn sec sm" data-sk-act="cetak" data-id="${esc(r.id)}">Cetak Ulang</button>
+              <button class="btn sec sm" data-sk-act="edit" data-id="${esc(r.id)}">Edit</button>
+              <button class="btn sec sm" data-sk-act="salin" data-id="${esc(r.id)}">Salin</button>
               <button class="btn sec sm" style="color:var(--bad)" data-sk-act="hapus" data-id="${esc(r.id)}">Hapus</button>
             </td>
           </tr>`).join("")
