@@ -122,6 +122,7 @@ let SC = {};
 let S = { ok: 0, siswa: [], guru: [], set: { kode_surat: "UPT/SMPN.STP-5/RB" }, arsip: {} };
 let riwayat = [], suratTab = "buat", editingSurat = null;
 let NOMOR = {}, LIBUR_DB = {}, ASET = {}, riwayatTr = [];
+let KALENDER = [], KAL_LIBUR = {};
 let ROSTER_PRESENSI_ORDER = null;
 let REKAP = [];
 let setTab = "sekolah";
@@ -384,6 +385,7 @@ window.refreshAllData = refreshAllData;
 const PAGE_TITLES = {
   beranda:    "Beranda & Ringkasan",
   roster:     "Roster & Jadwal Pelajaran",
+  kalender:   "Kalender Akademik",
   presensi:   "Presensi Bulanan",
   siswa:      "Data Siswa",
   guru:       "Data Guru & Pegawai",
@@ -419,6 +421,7 @@ function nav(p) {
   else if (p === "surat") suratPage();
   else if (p === "sk" && typeof skPage === "function") skPage();
   else if (p === "transkrip") transkripPage();
+  else if (p === "kalender" && typeof kalenderPage === "function") kalenderPage();
   else if (p === "presensi") presensiPage();
   else if (p === "pengaturan") pengaturanPage();
   else dataPage(p);
@@ -1560,8 +1563,30 @@ let urutanDraft = [];
 const getLiburExtra = () => LIBUR_DB;
 function liburBulan(tahun, bulan) {
   const pfx = `${tahun}-${pad2(bulan)}-`, out = {};
-  Object.entries({ ...LIBUR_NASIONAL, ...getLiburExtra() }).forEach(([k, v]) => { if (k.startsWith(pfx)) out[k] = v; });
+  Object.entries({ ...KAL_LIBUR, ...LIBUR_NASIONAL, ...getLiburExtra() }).forEach(([k, v]) => { if (k.startsWith(pfx)) out[k] = v; });
   return out;
+}
+// Libur dari Kalender Akademik yang berhari-hari ditulis sebagai satu baris: "21 sampai 31".
+function ringkasLibur(items) {
+  const out = [], awal = new Map();
+  items.forEach(([k, v]) => {
+    const kal = !LIBUR_DB[k] && !LIBUR_NASIONAL[k] && KAL_LIBUR[k] === v, d = Number(k.slice(8));
+    if (kal && awal.has(v)) { awal.get(v).z = d; return; }
+    const r = { k, a: d, z: d, v, kal };
+    if (kal) awal.set(v, r);
+    out.push(r);
+  });
+  return out;
+}
+
+async function muatKalender() {
+  const { data, error } = await sb.from("silima_kalender").select("*").order("mulai").limit(2000);
+  if (error) return error;
+  KALENDER = data || []; KAL_LIBUR = {};
+  KALENDER.filter(x => x.kategori === "libur").forEach(x => {
+    const d = new Date(x.mulai + "T00:00:00"), z = new Date(x.selesai + "T00:00:00");
+    for (let i = 0; d <= z && i < 370; i++, d.setDate(d.getDate() + 1)) KAL_LIBUR[`${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`] = x.judul;
+  });
 }
 const periode = () => ({ bulan: Number($("#pr_bulan").value), tahun: Number($("#pr_tahun").value) });
 const periodeValid = p => p.bulan >= 1 && p.bulan <= 12 && p.tahun >= 2000 && p.tahun <= 2100;
@@ -1764,7 +1789,7 @@ function drawLibur() {
   box.innerHTML = `<h3 class="ph">Hari Libur · ${BLN[b - 1]} ${t}</h3>
     <p class="pm">Hari libur ditandai merah dan dicatat di bawah tabel.</p>
     ${items.length
-      ? `<ul class="lib">${items.map(([k, v]) => `<li><b>${Number(k.slice(8))}</b><span>${esc(v)}</span>${extra[k] && canEdit() ? `<button class="btn danger sm" data-del="${k}" style="margin-left:auto">Hapus</button>` : ""}</li>`).join("")}</ul>`
+      ? `<ul class="lib">${ringkasLibur(items).map(({ k, a, z, v, kal }) => `<li><b>${a === z ? a : `${a}–${z}`}</b><span>${esc(v)}${kal ? " (Kalender Akademik)" : ""}</span>${extra[k] && canEdit() ? `<button class="btn danger sm" data-del="${k}" style="margin-left:auto">Hapus</button>` : ""}</li>`).join("")}</ul>`
       : `<div class="empty" style="padding:18px">Tidak ada libur tercatat pada bulan ini.</div>`}
     ${canEdit() ? `<label>Tambah libur</label>
     <div class="grid"><div><input id="lb_tgl" type="date" value="${t}-${pad2(b)}-01"></div><div><input id="lb_ket" placeholder="Keterangan libur"></div></div>
@@ -1786,13 +1811,14 @@ function drawLibur() {
 
 function presensiDoc({ judul, bulan, tahun, workDays = 6, kolom, baris, rowH, ttd }) {
   const n = new Date(tahun, bulan, 0).getDate(), libur = liburBulan(tahun, bulan);
-  const hari = [], catatan = [];
+  const hari = []; let catatan = [];
   for (let d = 1; d <= n; d++) {
     const w = new Date(tahun, bulan - 1, d).getDay(), l = libur[`${tahun}-${pad2(bulan)}-${pad2(d)}`];
     const liburAkhirPekan = w === 0 || (workDays === 5 && w === 6);
     hari.push({ d, w, merah: liburAkhirPekan || !!l });
-    if (l && !liburAkhirPekan) catatan.push(`• Tgl ${d} ${BLN[bulan - 1]}: ${l}`);
+    if (l && !liburAkhirPekan) catatan.push([`${tahun}-${pad2(bulan)}-${pad2(d)}`, l]);
   }
+  catatan = ringkasLibur(catatan).map(x => `• Tgl ${x.a === x.z ? x.a : `${x.a}-${x.z}`} ${BLN[bulan - 1]}: ${x.v}`);
   const cols = kolom.map(k => `<col style="width:${k.w}mm">`).join("") + hari.map(() => "<col>").join("");
   const thead = `<thead><tr>${kolom.map(k => `<th rowspan="2">${k.h}</th>`).join("")}${hari.map(x => `<th class="${x.merah ? "mr" : ""}">${x.d}</th>`).join("")}</tr>
     <tr>${hari.map(x => `<th class="hr ${x.merah ? "mr" : ""}">${HARI[x.w]}</th>`).join("")}</tr></thead>`;
@@ -1813,7 +1839,8 @@ async function muatPengaturan() {
   const [f, g, h] = await Promise.all([
     sb.from("silima_nomor_urut").select("*"),
     sb.from("silima_hari_libur").select("*"),
-    sb.from("silima_aset").select("*")
+    sb.from("silima_aset").select("*"),
+    muatKalender()
   ]);
   NOMOR = Object.fromEntries((f.data || []).map(x => [`${x.jenis}_${x.tahun}`, x.berikutnya]));
   LIBUR_DB = Object.fromEntries((g.data || []).map(x => [x.tanggal, x.keterangan]));
