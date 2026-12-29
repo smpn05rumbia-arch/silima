@@ -125,7 +125,7 @@ const BI_BAGIAN = [
   ['B. Tempat Tinggal', [
     ['alamat_jalan', 'Alamat'], ['rt', 'RT'], ['rw', 'RW'], ['dusun', 'Dusun'], ['desa_kelurahan', 'Desa/Kelurahan'], ['kecamatan', 'Kecamatan'],
     ['kabupaten_kota', 'Kabupaten/Kota'], ['kode_pos', 'Kode pos'], ['nomor_telepon_seluler', 'Nomor HP'], ['nomor_telepon_rumah', 'Telepon rumah'], ['email', 'Email'],
-    ['tinggal_dengan', 'Tinggal dengan'], ['jarak_sekolah', 'Jarak ke sekolah (km)'], ['waktu_tempuh', 'Waktu tempuh (menit)']]],
+    ['tinggal_dengan', 'Tinggal dengan'], ['jarak_sekolah', 'Jarak rumah ke sekolah'], ['waktu_tempuh', 'Waktu tempuh (menit)']]],
   ['C. Kesehatan', [
     ['golongan_darah', 'Golongan darah'], ['tinggi_badan', 'Tinggi badan (cm)'], ['berat_badan', 'Berat badan (kg)'], ['lingkar_kepala', 'Lingkar kepala (cm)'],
     ['kebutuhan_khusus', 'Kebutuhan khusus'], ['riwayat_penyakit', 'Penyakit yang pernah diderita']]],
@@ -454,6 +454,7 @@ async function biBuka(id){
 }
 
 function biInput(k, tipe, val, ubah){
+  if (k === 'jarak_sekolah') return jrIsian(val, (v) => ubah(jrRapi(biIsi(k, v))), '').el;
   const o = { oninput: (e) => ubah(e.target.value) };
   if (Array.isArray(tipe)) return h('select', { onchange: (e) => ubah(e.target.value) }, h('option', { value: '' }, '(kosong)'), tipe.map(t => h('option', { value: t, selected: t === val }, t)));
   if (tipe === 'area') return h('textarea', { ...o, style: 'min-height:70px' }, val);
@@ -696,12 +697,35 @@ const LK_SET = {
   ortu: ['Ayah dan ibu', ['nama_ayah', 'nik_ayah', 'tahun_lahir_ayah', 'pendidikan_ayah', 'pekerjaan_ayah_id_str', 'nama_ibu', 'nik_ibu', 'tahun_lahir_ibu', 'pendidikan_ibu', 'pekerjaan_ibu_id_str']]
 };
 const LK_SEMUA = ['nipd', ...Object.values(LK_SET).flatMap(x => x[1])];
-const LK_BATAS = { tinggi_badan: [90, 210], berat_badan: [15, 150], lingkar_kepala: [40, 70], jumlah_saudara: [0, 20], anak_keberapa: [1, 20], jarak_sekolah: [0, 100], waktu_tempuh: [1, 300], tahun_lahir_ayah: [1930, 2010], tahun_lahir_ibu: [1930, 2010] };
-const LK_LEBAR = { alamat_jalan: 200, nama_ayah: 180, nama_ibu: 180, sekolah_asal: 180, nik: 165, no_kk: 165, nik_ayah: 165, nik_ibu: 165 };
-const lkRapi = (k, v) => { const t = biIsi(k, v); return LK_BATAS[k] ? t.replace(/\s*(cm|kg|km|menit|orang)\.?$/i, '').replace(',', '.') : t; };
+const LK_BATAS = { tinggi_badan: [90, 210], berat_badan: [15, 150], lingkar_kepala: [40, 70], jumlah_saudara: [0, 20], anak_keberapa: [1, 20], waktu_tempuh: [1, 300], tahun_lahir_ayah: [1930, 2010], tahun_lahir_ibu: [1930, 2010] };
+const LK_LEBAR = { jarak_sekolah: 250, alamat_jalan: 200, nama_ayah: 180, nama_ibu: 180, sekolah_asal: 180, nik: 165, no_kk: 165, nik_ayah: 165, nik_ibu: 165 };
+/* Jarak mengikuti pilihan Dapodik: 'Kurang dari 1 km', 'Lebih dari 1 km', atau '1.5 km' bila kilometernya diketahui. */
+const JR_KURANG = 'Kurang dari 1 km', JR_LEBIH = 'Lebih dari 1 km';
+function jrRapi(t){
+  if (!t || /^kurang/i.test(t) || /^<\s*1/.test(t)) return t ? JR_KURANG : '';
+  if (/^lebih/i.test(t) || /^>\s*1(\s*km)?$/.test(t)) return JR_LEBIH;
+  const m = /^(\d+(?:[.,]\d+)?)\s*(km|m|meter)?\.?$/i.exec(t); if (!m) return t;
+  const n = +m[1].replace(',', '.') / (/^m/i.test(m[2] || '') ? 1000 : 1);
+  return n < 1 ? JR_KURANG : n + ' km';
+}
+const jrKm = (t) => { const m = /^(\d+(?:\.\d+)?) km$/.exec(t); return m ? m[1] : ''; };
+/* Dua isian yang bertindak sebagai satu: pilihan, lalu kilometer. */
+function jrIsian(nilai, ubah, ket, turun){
+  const p = h('select', { 'aria-label': 'Jarak rumah ke sekolah' + ket }, h('option', { value: '' }, ''), h('option', { value: JR_KURANG }, JR_KURANG), h('option', { value: JR_LEBIH }, JR_LEBIH));
+  const km = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'km', 'aria-label': 'Jarak dalam kilometer' + ket, autocomplete: 'off' }), w = h('div', { class: 'jr' }, p, km);
+  const pasang = (v) => { const t = jrRapi(biIsi('jarak_sekolah', v)); p.value = t === JR_KURANG ? JR_KURANG : t ? JR_LEBIH : ''; km.value = p.value === JR_LEBIH && t !== JR_LEBIH ? jrKm(t) || t : ''; km.disabled = p.value !== JR_LEBIH; };
+  const kirim = () => ubah(p.value === JR_LEBIH && km.value.trim() ? km.value.trim() : p.value);
+  p.onchange = () => { km.disabled = p.value !== JR_LEBIH; if (km.disabled) km.value = ''; kirim(); if (!km.disabled) km.focus(); };
+  km.oninput = kirim; km.onchange = () => pasang(km.value.trim() || p.value);
+  if (turun) km.onkeydown = turun;
+  pasang(nilai);
+  return { el: w, pasang(v){ pasang(v); kirim(); }, focus(){ (km.disabled ? p : km).focus(); }, tandai(e){ km.classList.toggle('salah', !!e); km.title = e; } };
+}
+const lkRapi = (k, v) => { const t = biIsi(k, v); if (k === 'jarak_sekolah') return jrRapi(t); return LK_BATAS[k] ? t.replace(/\s*(cm|kg|km|menit|orang)\.?$/i, '').replace(',', '.') : t; };
 function lkSalah(k, t){
   if (!t) return '';
-  if (LK_BATAS[k]){ const [a, b] = LK_BATAS[k]; if (!/^\d+(\.\d+)?$/.test(t)) return 'harus angka'; if (+t < a || +t > b) return 'biasanya ' + a + ' sampai ' + b; if (!['jarak_sekolah', 'tinggi_badan', 'berat_badan', 'lingkar_kepala'].includes(k) && t.includes('.')) return 'harus angka bulat'; }
+  if (LK_BATAS[k]){ const [a, b] = LK_BATAS[k]; if (!/^\d+(\.\d+)?$/.test(t)) return 'harus angka'; if (+t < a || +t > b) return 'biasanya ' + a + ' sampai ' + b; if (!['tinggi_badan', 'berat_badan', 'lingkar_kepala'].includes(k) && t.includes('.')) return 'harus angka bulat'; }
+  if (k === 'jarak_sekolah' && t !== JR_KURANG && t !== JR_LEBIH && !(+jrKm(t) <= 100 && jrKm(t))) return 'harus angka, paling jauh 100 km';
   if (['nik', 'no_kk', 'nik_ayah', 'nik_ibu'].includes(k) && !/^\d{16}$/.test(t)) return 'harus 16 angka, sekarang ' + t.length;
   return '';
 }
@@ -753,11 +777,14 @@ async function dapodikIsi(){
     if (!kosong(x.getValue())){ if (Number(x.getValue()) !== Number(pas(nilai))) tetap.push(label + ' ' + x.getValue() + ' (SILIMA ' + nilai + ')'); return; }
     if (Number(nilai) === 0) return; x.setValue(Number(pas(nilai))); isi.push(label + ' ' + pas(nilai) + satuan); };
   taruh('tinggi_badan', s.tinggi, 'Tinggi', ' cm'); taruh('berat_badan', s.berat, 'Berat', ' kg'); taruh('lingkar_kepala', s.kepala, 'Lingkar kepala', ' cm'); taruh('jumlah_saudara_kandung', s.saudara, 'Saudara kandung', '');
-  if (s.jarak != null && s.jarak !== ''){
+  if (s.lebih || (s.jarak != null && s.jarak !== '')){
     const rg = k('jarak_rumah_ke_sekolah_radiogroup'), lama = Number(Object.values(rg.getValue() || {})[0] || 0), km = k('jarak_rumah_ke_sekolah_km');
-    if (lama === 1 || lama === 2) { if (lama !== (Number(s.jarak) < 1 ? 1 : 2) || (lama === 2 && Number(km.getValue()) !== Number(pas(s.jarak)))) tetap.push('Jarak (SILIMA ' + s.jarak + ' km)'); }
-    else if (Number(s.jarak) < 1){ rg.setValue({ jarak_rumah_ke_sekolah: 1 }); isi.push('Jarak kurang dari 1 km'); }
-    else { rg.setValue({ jarak_rumah_ke_sekolah: 2 }); km.setDisabled(false); km.setValue(Number(pas(s.jarak))); isi.push('Jarak ' + pas(s.jarak) + ' km'); }
+    const mau = s.lebih || Number(s.jarak) >= 1 ? 2 : 1, ket = mau === 1 ? 'kurang dari 1 km' : s.jarak ? pas(s.jarak) + ' km' : 'lebih dari 1 km';
+    if (lama && lama !== mau) tetap.push('Jarak (SILIMA ' + ket + ')');
+    else {
+      if (!lama){ rg.setValue({ jarak_rumah_ke_sekolah: mau }); isi.push('Jarak ' + ket); }
+      if (mau === 2 && s.jarak){ if (kosong(km.getValue())){ km.setDisabled(false); km.setValue(Number(pas(s.jarak))); if (lama) isi.push('Jarak ' + ket); } else if (Number(km.getValue()) !== Number(pas(s.jarak))) tetap.push('Jarak ' + km.getValue() + ' km (SILIMA ' + ket + ')'); }
+    }
   }
   if (s.waktu){ const j = k('waktu_tempuh_ke_sekolah'), m = k('menit_tempuh_ke_sekolah'), w = Math.round(Number(s.waktu));
     if (kosong(j.getValue()) && kosong(m.getValue())){ j.setValue(Math.floor(w / 60)); m.setValue(w % 60); isi.push('Waktu tempuh ' + w + ' menit'); }
@@ -766,7 +793,7 @@ async function dapodikIsi(){
 }
 function lkBahanDapodik(daftar, kelas){
   return JSON.stringify({ silima_dapodik: 1, kelas, siswa: daftar.filter(s => s.peserta_didik_id).map(s => { const v = k => lkRapi(k, biNilai(s, k)); const a = k => /^\d+(\.\d+)?$/.test(v(k)) ? v(k) : '';
-    return { id: s.peserta_didik_id, nama: s.nama, nipd: s.nis || '', tinggi: a('tinggi_badan'), berat: a('berat_badan'), kepala: a('lingkar_kepala'), saudara: a('jumlah_saudara'), jarak: a('jarak_sekolah'), waktu: a('waktu_tempuh') }; }) });
+    return { id: s.peserta_didik_id, nama: s.nama, nipd: s.nis || '', tinggi: a('tinggi_badan'), berat: a('berat_badan'), kepala: a('lingkar_kepala'), saudara: a('jumlah_saudara'), jarak: v('jarak_sekolah') === JR_KURANG ? '0.5' : jrKm(v('jarak_sekolah')), lebih: v('jarak_sekolah') === JR_LEBIH ? 1 : 0, waktu: a('waktu_tempuh') }; }) });
 }
 function biHalamanLengkapi(app){
   const L = BI.lk, aktif = BI.siswa.filter(s => s.status === 'aktif'), kelas = [...new Set(aktif.map(s => s.kelas))].sort();
@@ -816,11 +843,17 @@ function biHalamanLengkapi(app){
     await biStore().simpan({ siswa, riwayat }); L.draf = {}; await biMuat(); render(); toast('Data ' + siswa.length + ' siswa disimpan.');
   }
   const pindah = (r, c) => { const x = sel[r] && sel[r][c]; if (x){ x.focus(); x.select(); return true; } };
+  const turun = (e, r, c) => { const arah = e.key === 'Enter' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (!arah) return; e.preventDefault(); for (let i = r + arah; i >= 0 && i < baris.length; i += arah) if (pindah(i, c)) return; };
   const tubuh = baris.map((s, r) => { sel[r] = []; return h('tr', {}, h('th', { scope: 'row' }, s.nama), kolom.map((k, c) => {
     if (biTerkunci(s, k)) return h('td', { class: 'dapo', 'data-l': BI_LABEL[k], title: 'Dari Dapodik' }, biNilai(s, k));
+    if (k === 'jarak_sekolah'){
+      const d0 = L.draf[s.id], x = jrIsian(d0 && k in d0 ? d0[k] : biNilai(s, k), (v) => catat(s, k, { value: v, classList: { toggle(){} }, set title(t){ x && x.tandai(t); } }), ', ' + s.nama, (e) => turun(e, r, c));
+      sel[r][c] = { focus: x.focus, select(){}, set value(v){ x.pasang(v); }, oninput(){} };
+      return h('td', { 'data-l': BI_LABEL[k], class: 'jr-sel' }, x.el);
+    }
     const d = L.draf[s.id], inp = h('input', { type: 'text', value: d && k in d ? d[k] : biNilai(s, k), 'aria-label': BI_LABEL[k] + ', ' + s.nama, autocomplete: 'off', inputmode: LK_BATAS[k] || /^(nik|no_kk|nomor_tel)/.test(k) ? 'decimal' : 'text' });
     inp.oninput = () => catat(s, k, inp);
-    inp.onkeydown = (e) => { const arah = e.key === 'Enter' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (!arah) return; e.preventDefault(); for (let i = r + arah; i >= 0 && i < baris.length; i += arah) if (pindah(i, c)) return; };
+    inp.onkeydown = (e) => turun(e, r, c);
     /* Beberapa sel dari Excel: diisi ke bawah dan ke kanan mulai dari sel ini; sel yang dari Dapodik dilewati. */
     inp.onpaste = (e) => { const t = e.clipboardData.getData('text').replace(/\r/g, '').replace(/\n+$/, ''); if (!/[\t\n]/.test(t)) return; e.preventDefault();
       t.split('\n').forEach((b, i) => b.split('\t').forEach((v, j) => { const x = sel[r + i] && sel[r + i][c + j]; if (x){ x.value = bersihkan(v); x.oninput(); } })); };
@@ -1747,11 +1780,12 @@ document.head.append(h('style', { id: 'gaya-bi' }, `
 .lk-tabel th[scope=row]{position:sticky;left:0;z-index:1;background:#fff;font-size:14.5px;font-weight:600;color:var(--tx);white-space:normal;min-width:170px}.silima-wrap .lk-tabel td{padding:5px 6px}.silima-wrap .lk-tabel thead th{padding:9px 8px;white-space:normal;vertical-align:bottom}
 .silima-wrap .bi .lk-tabel input{width:100%;min-height:38px;padding:6px 9px}.silima-wrap .bi .lk-tabel input.salah{border-color:#b3261e;background:#fdf1f1}.silima-wrap .lk-tabel td.dapo{padding-left:16px;color:var(--mut)}
 .bi .lk-dapo{margin:16px 0 22px;padding:16px 18px;border-radius:8px;background:var(--soft)}.lk-dapo ol{margin:0 0 10px;padding-left:22px;line-height:1.5}.lk-dapo li{margin:8px 0}.bi .lk-bm{display:inline-block;padding:6px 14px;border-radius:7px;background:var(--pri);color:#fff;font-weight:650;text-decoration:none;cursor:grab}
+.bi .jr{display:flex;gap:6px}.silima-wrap .bi .jr select{flex:1 1 150px;min-width:0;width:auto}.silima-wrap .bi .jr input{flex:0 0 66px;width:66px}.silima-wrap .bi .lk-tabel .jr select{min-height:38px;padding:6px 8px}.bi .jr input:disabled{background:var(--soft)!important;border-color:var(--bd)!important}
 .lk-siswa{padding:16px 0;border-top:1px solid var(--bd)}.bi .lk-salin{font-weight:650}.bi .lk-salin span{margin-right:6px;font-weight:400;color:var(--mut)}.bi .lk-salin.sudah{border-color:var(--ok);background:#eef7f1}
 .np-tabel td.no{font-weight:700;font-variant-numeric:tabular-nums}.np-tabel td.nm{white-space:normal}.np-tabel td.cat{white-space:normal;color:var(--mut);font-size:14px}.bi .np-tabel td.bentrok{color:#8c1f1f;font-weight:600}.np-tabel tr.lewat td{color:var(--mut);background:var(--soft)}.bi .np-aksi{margin-top:14px}
 @media (max-width:760px){
 .silima-wrap .bi .tools .np-cek2 input{width:18px;flex:none}.silima-wrap .lk-tabel,.silima-wrap .lk-tabel tbody{display:block}.lk-tabel thead{display:none}.silima-wrap .lk-tabel tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;padding:14px;border-bottom:1px solid var(--bd)}.silima-wrap .lk-tabel th[scope=row]{grid-column:1/-1;position:static;padding:0;border:0;font-size:16px}
-.silima-wrap .lk-tabel td{display:flex;flex-direction:column;justify-content:flex-end;padding:0;border:0;white-space:normal;min-width:0}.silima-wrap .lk-tabel td.dapo{justify-content:flex-start;padding:0;color:var(--tx)}.lk-tabel td::before{content:attr(data-l);margin-bottom:3px;font-size:13px;color:var(--mut)}
+.silima-wrap .lk-tabel td{display:flex;flex-direction:column;justify-content:flex-end;padding:0;border:0;white-space:normal;min-width:0}.silima-wrap .lk-tabel td.jr-sel{grid-column:1/-1}.silima-wrap .lk-tabel td.dapo{justify-content:flex-start;padding:0;color:var(--tx)}.lk-tabel td::before{content:attr(data-l);margin-bottom:3px;font-size:13px;color:var(--mut)}
 .np-atas,.np-buat{grid-template-columns:minmax(0,1fr)}.np-besar{font-size:34px}
 .silima-wrap .np-tabel,.silima-wrap .np-tabel tbody{display:block}.np-tabel thead{display:none}.silima-wrap .np-tabel tr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:10px 2px;border-bottom:1px solid var(--bd)}.silima-wrap .np-tabel td{padding:0;border:0}.silima-wrap .np-tabel td.nm{flex:1 1 60%}.silima-wrap .np-tabel td.cat{flex:1 1 60%}.silima-wrap .np-tabel td:empty{display:none}
 .bi .siapa .lkp{font-size:14.5px}.bi .siapa .batang{width:70px;margin-right:8px}.bi .bilah .btn{white-space:nowrap}
