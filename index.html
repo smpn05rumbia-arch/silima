@@ -11,7 +11,7 @@
     tailwind.config = {
       theme: {
         extend: {
-          fontFamily: { sans: ['Onest', 'Segoe UI', 'system-ui', 'sans-serif'], mono: ['Onest', 'Segoe UI', 'system-ui', 'sans-serif'] },
+          fontFamily: { sans: ['Gabarito', 'Segoe UI', 'system-ui', 'sans-serif'], mono: ['Gabarito', 'Segoe UI', 'system-ui', 'sans-serif'] },
           borderRadius: { lg: '7px', xl: '9px', '2xl': '12px' },
           boxShadow: { sm: 'none' },
           colors: {
@@ -118,148 +118,39 @@
   </div>
 
   <!-- UNIFIED APPLICATION SHELL -->
-  <div id="app-shell" class="min-h-screen flex hidden">
-    <!-- Mobile Sidebar Backdrop -->
-    <div id="sidebar-backdrop" onclick="toggleMobileMenu(false)" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden lg:hidden"></div>
-
-    <!-- SIDEBAR -->
-    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-white text-slate-700 flex flex-col border-r border-slate-200 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
-      <div class="kain kain-tepi" aria-hidden="true"></div>
-      <!-- Brand -->
-      <div class="h-16 px-4 flex items-center gap-3 shrink-0">
-        <div class="w-9 h-9 rounded-xl bg-brand-700 text-white flex items-center justify-center overflow-hidden shrink-0">
-          <img id="sb-logo-img" src="" alt="" class="w-full h-full object-contain bg-white hidden">
-          <span id="sb-logo-fallback" class="font-bold text-base">S</span>
+  <div id="app-shell" class="min-h-screen hidden">
+    <header class="kepala">
+      <span class="kepala-logo"><img id="sb-logo-img" src="" alt="Logo sekolah" class="hidden"><span id="sb-logo-fallback">S</span></span>
+      <b class="kepala-nama">SILIMA</b>
+      <span id="top-sub" class="pc">UPT SMP Negeri Satap 5 Rumbia</span>
+      <span id="top-sync-badge" class="hidden md:inline-flex">Menghubungkan...</span>
+      <details class="akun" id="akun">
+        <summary><span id="me-role">Guru</span><i data-lucide="chevron-down" class="w-4 h-4"></i></summary>
+        <div class="akun-isi">
+          <p id="me-name">Pengguna</p>
+          <button type="button" id="top-refresh-btn" onclick="refreshAllData()"><i data-lucide="refresh-cw" id="top-refresh-icon"></i>Muat ulang data</button>
+          <button type="button" id="lo"><i data-lucide="log-out"></i>Keluar</button>
         </div>
-        <div class="min-w-0 flex-1">
-          <div class="font-bold text-[17px] text-brand-800 leading-tight truncate">SILIMA</div>
-          <div id="sb-school-short" class="text-xs text-slate-500 truncate">UPT SMPN Satap 5 Rumbia</div>
-        </div>
-        <button type="button" onclick="toggleMobileMenu(false)" class="lg:hidden p-1 text-slate-500 hover:text-slate-900">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
+      </details>
+    </header>
 
-      <!-- Navigation Groups -->
-      <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-3 py-4 space-y-5 text-sm">
-        <div>
-          <div class="space-y-1">
-            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="beranda">
-              <i data-lucide="layout-dashboard" class="w-[18px] h-[18px] shrink-0"></i>
-              <span class="flex-1 text-left">Beranda</span>
-            </button>
-          </div>
-        </div>
+    <!-- MENU: label map -->
+    <nav id="menu-map" class="menu-map pc" aria-label="Menu">
+      <button type="button" class="nav-item" data-p="beranda">Beranda</button>
+      <button type="button" class="nav-item" data-p="roster">Roster<span id="nav-conflict-badge" class="hidden">0</span></button>
+      <button type="button" class="nav-item" data-p="kalender">Kalender</button>
+      <button type="button" class="nav-item" data-p="presensi">Presensi</button>
+      <button type="button" class="nav-item" data-p="siswa">Siswa</button>
+      <button type="button" class="nav-item" data-p="guru">Guru</button>
+      <button type="button" class="nav-item" data-p="surat">Surat</button>
+      <button type="button" class="nav-item admin-only hidden" data-p="sk">SK</button>
+      <button type="button" class="nav-item admin-only hidden" data-p="transkrip">Transkrip</button>
+      <button type="button" class="nav-item admin-only hidden" data-p="pengaturan">Pengaturan</button>
+    </nav>
+    <div class="map-hp hp" id="map-hp"><span class="map-hp-nama"><b id="top-title">Beranda</b></span><button type="button" onclick="nav('beranda')">Semua map</button></div>
 
-        <div>
-          <p class="px-3 mb-1.5 text-xs font-medium text-slate-500">Akademik &amp; Jadwal</p>
-          <div class="space-y-1">
-            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="roster">
-              <i data-lucide="calendar-range" class="w-[18px] h-[18px] shrink-0"></i>
-              <span class="flex-1 text-left">Roster Pelajaran</span>
-              <span id="nav-conflict-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white">0</span>
-            </button>
-            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="kalender">
-              <i data-lucide="calendar-days" class="w-[18px] h-[18px] shrink-0"></i>
-              <span class="flex-1 text-left">Kalender Akademik</span>
-            </button>
-            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="presensi">
-              <i data-lucide="clipboard-check" class="w-[18px] h-[18px] shrink-0"></i>
-              <span class="flex-1 text-left">Presensi Bulanan</span>
-            </button>
-          </div>
-        </div>
-
-        <div>
-          <p class="px-3 mb-1.5 text-xs font-medium text-slate-500">Data Master</p>
-          <div class="space-y-1">
-            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="siswa">
-              <i data-lucide="graduation-cap" class="w-[18px] h-[18px] shrink-0"></i>
-              <span class="flex-1 text-left">Data Siswa</span>
-            </button>
-            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="guru">
-              <i data-lucide="users" class="w-[18px] h-[18px] shrink-0"></i>
-              <span class="flex-1 text-left">Data Guru</span>
-            </button>
-          </div>
-        </div>
-
-        <div>
-          <p class="px-3 mb-1.5 text-xs font-medium text-slate-500">Administrasi &amp; Cetak</p>
-          <div class="space-y-1">
-            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="surat">
-              <i data-lucide="mail" class="w-[18px] h-[18px] shrink-0"></i>
-              <span class="flex-1 text-left">Persuratan</span>
-            </button>
-            <button type="button" class="nav-item admin-only hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="sk">
-              <i data-lucide="file-signature" class="w-[18px] h-[18px] shrink-0"></i>
-              <span class="flex-1 text-left">Pembuatan SK</span>
-            </button>
-            <button type="button" class="nav-item admin-only hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="transkrip">
-              <i data-lucide="award" class="w-[18px] h-[18px] shrink-0"></i>
-              <span class="flex-1 text-left">Transkrip Nilai</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="admin-only hidden">
-          <p class="px-3 mb-1.5 text-xs font-medium text-slate-500">Sistem</p>
-          <div class="space-y-1">
-            <button type="button" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium" data-p="pengaturan">
-              <i data-lucide="settings" class="w-[18px] h-[18px] shrink-0"></i>
-              <span class="flex-1 text-left">Pengaturan Sekolah</span>
-            </button>
-          </div>
-        </div>
-      </nav>
-
-      <!-- User Profile Footer -->
-      <div class="p-3.5 border-t border-slate-200 shrink-0">
-        <div class="flex items-center gap-2.5 mb-2.5">
-          <div class="w-8 h-8 rounded-full bg-brand-100 text-brand-800 font-bold text-xs flex items-center justify-center shrink-0" id="me-avatar">U</div>
-          <div class="min-w-0 flex-1">
-            <div id="me-name" class="text-[13px] font-semibold text-slate-900 truncate">Pengguna</div>
-            <div id="me-role" class="text-xs text-slate-500">GURU</div>
-          </div>
-        </div>
-        <button type="button" id="lo" class="w-full py-1.5 px-3 rounded-lg bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-[13px] font-medium text-slate-700 border border-slate-300 flex items-center justify-center gap-1.5 transition">
-          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-          <span>Keluar</span>
-        </button>
-      </div>
-    </aside>
-
-    <!-- MAIN COLUMN -->
-    <div class="flex-1 min-w-0 flex flex-col">
-      <!-- TOPBAR -->
-      <header class="sticky top-0 z-30 h-14 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3 min-w-0">
-          <button type="button" onclick="toggleMobileMenu(true)" class="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100">
-            <i data-lucide="menu" class="w-5 h-5"></i>
-          </button>
-          <div class="min-w-0">
-            <h1 id="top-title" class="lg:hidden text-base font-bold text-slate-900 truncate leading-tight">Beranda</h1>
-            <p id="top-sub" class="text-xs lg:text-sm text-slate-600 truncate">UPT SMP Negeri Satap 5 Rumbia, tahun pelajaran 2026/2027</p>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2 shrink-0">
-          <span id="top-role-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border bg-slate-100 text-slate-700 border-slate-200">
-            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
-            <span>Mode Lihat</span>
-          </span>
-          <span id="top-sync-badge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-amber-50 text-amber-700 border-amber-200">
-            Menghubungkan...
-          </span>
-          <button type="button" id="top-refresh-btn" onclick="refreshAllData()" class="px-3 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 rounded-lg text-xs font-bold flex items-center gap-1.5 transition" title="Muat ulang semua data terbaru dari server">
-            <i data-lucide="refresh-cw" class="w-3.5 h-3.5" id="top-refresh-icon"></i>
-            <span class="hidden sm:inline">Sinkronkan</span>
-          </button>
-        </div>
-      </header>
-
-      <!-- PAGE CONTENT -->
-      <div class="flex-1 p-4 sm:p-7 max-w-[1440px] w-full mx-auto">
+    <div class="map-luar">
+      <div class="map-isi">
         <!-- SILIMA PAGES -->
         <main id="main" class="silima-wrap"></main>
 
@@ -1113,10 +1004,10 @@
   <div id="sp"></div>
 
   <!-- SCRIPTS -->
-  <script src="roster.js?v=20261227c"></script>
-  <script src="app.js?v=20261227c"></script>
-  <script src="sk.js?v=20261227c"></script>
-  <script src="kalender.js?v=20261227c"></script>
+  <script src="roster.js?v=20261228"></script>
+  <script src="app.js?v=20261228"></script>
+  <script src="sk.js?v=20261229"></script>
+  <script src="kalender.js?v=20261228"></script>
   <script src="buku-induk.js?v=20261228"></script>
   <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </body>

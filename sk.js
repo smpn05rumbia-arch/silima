@@ -332,6 +332,7 @@ async function skPage(activeTab){
   if(!isAdmin()){ nav("beranda"); return; }
   if(activeTab) skTab = activeTab;
   const m = $("#main");
+  skLangkah = 1;
   m.innerHTML = `<div class="head"><h2>Pembuatan Surat Keputusan (SK)</h2></div><div class="empty">Memuat…</div>`;
   await suratCtx();
   const {data, error} = await sb.from("silima_surat_log").select("*").in("jenis", Object.keys(SK_JENIS)).order("created_at", {ascending:false}).limit(300);
@@ -357,6 +358,7 @@ async function skPage(activeTab){
 }
 
 /* ---------- Tab: Buat SK ---------- */
+let skLangkah = 1;   // langkah isian SK di HP
 function renderSkTabBuat(){
   const d = skDraft, cfg = SK_JENIS[d.jenis];
   const nextNo = editingSk ? editingSk.nomor_urut : getNextNomorUrut(d.jenis, d.tgl, riwayatSk);
@@ -368,7 +370,8 @@ function renderSkTabBuat(){
       <span><b>Mode Edit SK:</b> Mengubah SK nomor <b>${esc(editingSk.nomor_lengkap)}</b></span>
       <button type="button" class="btn sec sm" id="sk_cancel_edit">Batal Edit</button>
     </div>` : ""}
-    <div class="grid">
+    <div id="sk_isian">
+    <div class="grid" data-langkah="1">
       <div><label>Jenis SK Sekolah *</label>
         <select id="sk_jenis" ${editingSk ? "disabled" : ""}>${Object.entries(SK_JENIS).map(([k, v]) => `<option value="${k}" ${d.jenis === k ? "selected" : ""}>${esc(v.n)}</option>`).join("")}</select>
       </div>
@@ -401,7 +404,7 @@ function renderSkTabBuat(){
       ${(ASET.ttd_kepsek || ASET.stempel) ? `<div class="full"><label style="display:flex;gap:8px;align-items:center;font-weight:400;color:var(--tx);cursor:pointer;margin-top:10px"><input type="checkbox" id="sk_dig" ${d.ttd_digital ? "checked" : ""}>Sertakan tanda tangan digital &amp; stempel Kepala Sekolah pada SK ini</label></div>` : ""}
     </div>
 
-    <div class="sk-sec">
+    <div class="sk-sec" data-langkah="3">
       <div class="sk-sec-head">
         <b>Judul &amp; Konsiderans SK (dapat disesuaikan)</b>
         <button type="button" class="btn sec sm" id="sk_reset_tpl">Muat Ulang Template</button>
@@ -422,9 +425,9 @@ function renderSkTabBuat(){
       <input id="sk_memperhatikan" type="text" value="${esc(d.memperhatikan)}">
     </div>
 
-    <div id="sk_body_spec"></div>
+    <div id="sk_body_spec" data-langkah="2"></div>
 
-    <div class="sk-sec">
+    <div class="sk-sec" data-langkah="4">
       <div class="sk-sec-head"><b>Diktum Keputusan &amp; Tembusan</b></div>
       <label style="margin-top:4px">KESATU</label>
       <textarea id="sk_d1" rows="2">${esc(d.diktum_kesatu)}</textarea>
@@ -438,17 +441,26 @@ function renderSkTabBuat(){
       <textarea id="sk_tembusan" rows="3">${esc(d.tembusan)}</textarea>
     </div>
 
-    <div class="err" id="sk_err"></div>
-    <div class="row">
+    <div data-langkah="5" class="hp periksa" id="sk_periksa"></div>
+    <div class="err" id="sk_err" role="alert"></div>
+    <div class="row pc">
       ${editingSk ? `<button type="button" class="btn sec" id="sk_cancel_btn">Batal</button>` : ""}
       <button type="button" class="btn sec" id="sk_preview_only">Pratinjau Tanpa Simpan</button>
-      <button type="button" class="btn" id="sk_save">${editingSk ? "Simpan Perubahan &amp; Cetak SK" : "Simpan ke Riwayat &amp; Cetak SK"}</button>
+      <button type="button" class="btn" id="sk_save">${editingSk ? "Simpan perubahan" : "Simpan dan cetak"}</button>
+    </div>
     </div>
   </div>`;
 
   // Render bagian khusus sesuai jenis SK
   if(cfg.mode === "pembagian") renderBuilderPembagian(guruOpts);
   else renderBuilderPersonil(guruOpts);
+
+  bertahap($("#sk_isian"), {
+    judul: ["SK apa yang mau dibuat?", "Siapa yang ditetapkan?", "Judul dan dasar SK", "Isi keputusan", "Periksa SK-nya"],
+    galat: $("#sk_err"), mulai: skLangkah, pindah: k => { skLangkah = k; },
+    periksa: () => { const b = collectSkData(true); if(!b) return false; lembar($("#sk_periksa"), buildSkDoc(b)); return true; },
+    simpan: editingSk ? "Simpan perubahan" : "Simpan dan cetak", tombol: () => $("#sk_save").click()
+  });
 
   const updatePrev = () => {
     const custom = $("#sk_use_custom").checked, cVal = $("#sk_custom_no").value.trim();
@@ -915,7 +927,7 @@ function buildSkDoc(record){
         ${row("Nama", p.nama, 175)}
         ${p.nip ? row("NIP / NUPTK", p.nip, 175) : ""}
         ${p.ttl ? row("Tempat, Tanggal Lahir", p.ttl, 175) : ""}
-        ${p.gol ? row("Pangkat / Golongan.", p.gol, 175) : ""}
+        ${p.gol ? row("Pangkat / Golongan", p.gol, 175) : ""}
         ${row("Jabatan / Tugas", p.jabatan, 175)}
         ${p.ket ? row("Keterangan / TMT", p.ket, 175) : ""}
       </table>`;

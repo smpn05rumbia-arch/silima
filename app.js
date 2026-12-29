@@ -174,22 +174,9 @@ function setSyncBadge(status) {
   };
   const info = map[status] || map.connecting;
   el.textContent = info.txt;
-  el.className = "hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border " + info.cls;
+  el.className = "hidden md:inline-flex items-center px-2.5 py-1 rounded-md text-[13px] font-medium border " + info.cls;
 }
 window.setSyncBadge = setSyncBadge;
-
-function toggleMobileMenu(show) {
-  const sbEl = $("#sidebar"), bd = $("#sidebar-backdrop");
-  if (!sbEl || !bd) return;
-  if (show) {
-    sbEl.classList.remove("-translate-x-full");
-    bd.classList.remove("hidden");
-  } else {
-    sbEl.classList.add("-translate-x-full");
-    bd.classList.add("hidden");
-  }
-}
-window.toggleMobileMenu = toggleMobileMenu;
 
 // Logo dari file di repo (nama yang dicari sama dengan LONTARA), agar tampil sebelum login.
 const LOGO_REPO = ["logo.png", "logo.jpg", "logo.jpeg", "logo.webp", "logo.svg", "logo-sekolah.png", "logo_sekolah.png", "img/logo.png", "assets/logo.png"];
@@ -210,10 +197,9 @@ function cariLogoRepo(i = 0) {
 function applySchoolBrandingUI() {
   const nama = SC.schoolName || "UPT SMP Negeri Satap 5 Rumbia";
   const ta = SC.academicYear || "2026/2027";
-  $("#sb-school-short").textContent = nama;
   $("#login-school-name").textContent = nama;
   $("#login-year").textContent = new Date().getFullYear();
-  $("#top-sub").textContent = `${nama}, tahun pelajaran ${ta}`;
+  $("#top-sub").textContent = `${nama}, ${ta}`;
   const logo = SC.schoolLogo || logoRepo;
   if (logo) {
     $("#sb-logo-img").src = logo; $("#sb-logo-img").classList.remove("hidden");
@@ -271,10 +257,9 @@ async function boot() {
     handleSignedOut();
   };
 
-  // Wire sidebar nav
+  // Menu map
   document.querySelectorAll(".nav-item[data-p]").forEach(b => {
     b.onclick = () => {
-      toggleMobileMenu(false);
       nav(b.dataset.p);
     };
   });
@@ -331,23 +316,10 @@ async function enter(user) {
   // Update UI shell
   $("#me-name").textContent = me.nama;
   $("#me-role").textContent = { admin: "Admin", tu: "Tata usaha", guru: "Guru" }[me.role] || me.role;
-  $("#me-avatar").textContent = (me.nama || "U").slice(0, 1).toUpperCase();
 
   document.querySelectorAll(".admin-only").forEach(el => {
     el.classList.toggle("hidden", !isAdmin());
   });
-
-  const rb = $("#top-role-badge");
-  if (isAdmin()) {
-    rb.className = "hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border bg-brand-50 text-brand-700 border-brand-200";
-    rb.innerHTML = `<i data-lucide="shield-check" class="w-3.5 h-3.5"></i><span>Admin</span>`;
-  } else if (canEdit()) {
-    rb.className = "hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border bg-emerald-50 text-emerald-700 border-emerald-200";
-    rb.innerHTML = `<i data-lucide="user-cog" class="w-3.5 h-3.5"></i><span>Tata Usaha</span>`;
-  } else {
-    rb.className = "hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border bg-slate-100 text-slate-600 border-slate-200";
-    rb.innerHTML = `<i data-lucide="eye" class="w-3.5 h-3.5"></i><span>Mode Lihat (Guru)</span>`;
-  }
 
   $("#auth-screen").classList.add("hidden");
   $("#app-shell").classList.remove("hidden");
@@ -395,9 +367,27 @@ const PAGE_TITLES = {
   pengaturan: "Pengaturan Sekolah & Sistem"
 };
 
+// Map kerja di Beranda. Warnanya diatur di style.css menurut data-map.
+const MAP = {
+  surat:      { n: "Surat",      i: "mail",            k: "Buat surat baru" },
+  sk:         { n: "SK",         i: "file-signature",  k: "Buat SK baru", admin: true },
+  presensi:   { n: "Presensi",   i: "clipboard-check", k: () => `${BLN[new Date().getMonth()]} ${new Date().getFullYear()}` },
+  kalender:   { n: "Kalender",   i: "calendar-days",   k: "Lihat dan cetak" },
+  siswa:      { n: "Siswa",      i: "graduation-cap",  k: () => `${S.siswa.length} siswa` },
+  guru:       { n: "Guru",       i: "users",           k: () => `${S.guru.length} orang` },
+  roster:     { n: "Roster",     i: "calendar-range",  k: "Jadwal pelajaran" },
+  transkrip:  { n: "Transkrip",  i: "award",           k: "Nilai lulusan", admin: true },
+  pengaturan: { n: "Pengaturan", i: "settings",        k: "Identitas sekolah", admin: true }
+};
+const isiMap = k => typeof MAP[k].k === "function" ? MAP[k].k() : MAP[k].k;
+
 function nav(p) {
   activePage = p;
-  $("#top-title").textContent = PAGE_TITLES[p] || "SILIMA Terpadu";
+  document.body.dataset.map = p;
+  $("#top-title").textContent = MAP[p]?.n || PAGE_TITLES[p] || "SILIMA";
+  document.title = `${PAGE_TITLES[p] || "Beranda"} - SILIMA`;
+  $("#akun").open = false;
+  window.scrollTo(0, 0);
   document.querySelectorAll(".nav-item[data-p]").forEach(b => {
     const on = b.dataset.p === p;
     b.classList.toggle("aktif", on);
@@ -506,17 +496,32 @@ async function beranda() {
   const R = window.ROSTER, J = R ? jadwalBeranda(R) : null, kini = new Date();
   const angka = (hal, nama, nilai, ket) => `<li><button type="button" onclick="nav('${hal}')"><span class="a-nama">${nama}</span><span class="a-nilai">${nilai}</span><span class="a-ket">${ket}</span></button></li>`;
 
+  // Enam map di rak laptop; semua map ada di tumpukan HP dan di label atas.
+  const boleh = Object.keys(MAP).filter(k => !MAP[k].admin || isAdmin());
+  const rak = (isAdmin() ? ["surat", "sk", "presensi", "kalender", "siswa", "transkrip"] : ["surat", "presensi", "kalender", "siswa", "guru", "roster"]);
+  const akhir = sk => { const r = (logs || []).find(x => String(x.jenis || "").startsWith("sk_") === sk); return r ? `${JENIS[r.jenis]?.n || (typeof SK_JENIS !== "undefined" && SK_JENIS[r.jenis]?.n) || ""}, ${r.nama_utama}` : ""; };
+  const kertas = {
+    surat: akhir(false) || "Belum ada surat", sk: akhir(true) || "Belum ada SK", presensi: "Daftar hadir guru dan siswa",
+    kalender: "Kalender akademik " + (typeof kalTahunAktif === "function" ? `${kalTahunAktif()}/${kalTahunAktif() + 1}` : ""), siswa: `${siswaL} laki-laki, ${siswaP} perempuan`, guru: "Guru dan pegawai",
+    roster: `Terisi ${rSum.fillPct}%`, transkrip: "Transkrip nilai ijazah"
+  };
+  const jamKini = J && J.idxKini >= 0 && J.garis[J.idxKini].type === "PERIOD" ? J.garis[J.idxKini] : null;
+  const diKelas = jamKini ? R.classes.map(c => { const s = R.getSlotData(J.hari, jamKini.period, c); return `<li><b>${esc(c)}</b><span>${esc(R.getSubjectName(s.subjectCode) || "Belum diisi")}${s.teacherCode ? `<small>${esc(R.getTeacherName(s.teacherCode))}</small>` : ""}</span></li>`; }).join("") : "";
+
   m.innerHTML = `
     <div class="bd-atas">
-      <div>
-        <h2>${HARI_PENUH[kini.getDay()]}, ${kini.getDate()} ${BLN[kini.getMonth()]} ${kini.getFullYear()}</h2>
-        ${J ? `<p>${J.status}</p>` : ""}
-      </div>
-      <div class="bd-aksi">
-        <button class="btn sec" onclick="nav('presensi')">Cetak presensi</button>
-        ${isAdmin() ? `<button class="btn sec" onclick="nav('sk')">Buat SK</button>` : ""}
-        <button class="btn" onclick="nav('surat')">Buat surat</button>
-      </div>
+      <h2>Mau mengurus apa?</h2>
+      <p>${HARI_PENUH[kini.getDay()]}, ${kini.getDate()} ${BLN[kini.getMonth()]} ${kini.getFullYear()}. ${J ? J.status : ""}</p>
+    </div>
+
+    <div class="rak pc">${rak.map(k => `
+      <button type="button" class="map" data-map="${k}" onclick="nav('${k}')">
+        <span class="map-kertas">${esc(kertas[k] || "")}</span>
+        <span class="map-muka"><b>${MAP[k].n}</b><span>${esc(isiMap(k))}<i data-lucide="${MAP[k].i}"></i></span></span>
+      </button>`).join("")}
+    </div>
+    <div class="tumpuk hp">${boleh.map(k => `
+      <button type="button" data-map="${k}" onclick="nav('${k}')"><span><i data-lucide="${MAP[k].i}"></i><b>${MAP[k].n}</b><small>${esc(isiMap(k))}</small></span></button>`).join("")}
     </div>
 
     ${rSum.conflictsCount > 0 ? `
@@ -525,7 +530,8 @@ async function beranda() {
       <button class="btn danger sm" onclick="nav('roster'); setTimeout(() => { if(window.ROSTER) window.ROSTER.activeTab='master-data'; }, 50)">Periksa bentrok</button>
     </div>` : ""}
 
-    <section class="panel">
+    ${diKelas ? `<section class="di-kelas hp"><h3>Di kelas sekarang</h3><ul>${diKelas}</ul><button class="btn sec" onclick="nav('roster')">Buka roster</button></section>` : ""}
+    <section class="panel${diKelas ? " pc" : ""}">
       <div class="bd-judul"><h3>${J ? J.judul : "Jadwal hari ini"}</h3><button class="btn sec sm" onclick="nav('roster')">Buka roster</button></div>
       <div class="tw">${J && rSum.filledSlots ? tabelTenun(R, J) : `<div class="empty">Jadwal belum diisi. Buka roster untuk menyusunnya.</div>`}</div>
     </section>
@@ -576,7 +582,8 @@ async function dataPage(key, keep) {
   if (key === "guru") S.guru = cur.rows;
   if (key === "siswa") S.siswa = cur.rows;
 
-  const kelas = c.filter ? [...new Set(cur.rows.map(r => r[c.filter]).filter(Boolean))].sort() : [];
+  const urutKelas = k => ["VII", "VIII", "IX"].findIndex(x => kunciKelas(k).match(/^(VIII|VII|IX)/)?.[0] === x);
+  const kelas = c.filter ? [...new Set(cur.rows.map(r => r[c.filter]).filter(Boolean))].sort((a, b) => urutKelas(a) - urutKelas(b) || a.localeCompare(b, "id", { numeric: true })) : [];
   const totalL = cur.rows.filter(r => r.jk === "L").length;
   const totalP = cur.rows.filter(r => r.jk === "P").length;
 
@@ -590,8 +597,9 @@ async function dataPage(key, keep) {
   </div>
   <div class="panel">
     <div class="tools">
-      <input id="q" placeholder="Cari nama, nomor, atau keterangan...">
-      ${kelas.length ? `<select id="kf"><option value="">Semua ${c.filter}</option>${kelas.map(k => `<option>${esc(k)}</option>`).join("")}</select>` : ""}
+      <input id="q" type="search" aria-label="Cari" placeholder="Cari nama atau nomor">
+      ${kelas.length ? `<select id="kf" aria-label="Kelas" ${kelas.length <= 6 ? "hidden" : ""}><option value="">Semua ${c.filter}</option>${kelas.map(k => `<option>${esc(k)}</option>`).join("")}</select>
+        ${kelas.length <= 6 ? `<div class="kls" role="group" aria-label="Kelas">${["", ...kelas].map(k => `<button type="button" data-kls="${esc(k)}">${k ? esc(k.replace(/^kelas\s+/i, "")) : "Semua"}</button>`).join("")}</div>` : ""}` : ""}
       ${key === "guru" && isAdmin() ? `<button class="btn sec sm" id="sync-to-roster" style="margin-left:auto">Sinkronkan ke Roster</button>` : ""}
     </div>
     <div class="tw v" id="tb"></div>
@@ -600,6 +608,7 @@ async function dataPage(key, keep) {
 
   $("#q").oninput = drawData;
   if ($("#kf")) $("#kf").onchange = drawData;
+  m.querySelectorAll("[data-kls]").forEach(b => b.onclick = () => { $("#kf").value = b.dataset.kls; drawData(); });
   $("#exp").onclick = () => exportCsv();
   if ($("#sync-to-roster")) $("#sync-to-roster").onclick = () => window.ROSTER?.syncTeachersFromSilima();
   if (canEdit()) {
@@ -610,6 +619,7 @@ async function dataPage(key, keep) {
   $("#tb").onclick = e => {
     const b = e.target.closest("button[data-aksi]");
     if (!b) return;
+    if (b.dataset.aksi === "rinci") { b.setAttribute("aria-expanded", b.closest("tr").classList.toggle("buka")); return; }
     b.dataset.aksi === "ubah" ? bukaForm(b.dataset.id) : hapus(b.dataset.id);
   };
   if (keep) { $("#q").value = keep.q || ""; if ($("#kf")) $("#kf").value = keep.kf || ""; }
@@ -621,6 +631,7 @@ const keepState = () => ({ q: $("#q")?.value || "", kf: $("#kf")?.value || "", s
 
 function drawData() {
   const c = CFG[cur.key], q = ($("#q").value || "").toLowerCase(), kf = $("#kf")?.value || "";
+  document.querySelectorAll("[data-kls]").forEach(b => b.setAttribute("aria-pressed", b.dataset.kls === kf));
   const rows = cur.rows.filter(r => (!kf || r[c.filter] === kf) && (!q || Object.values(r).some(v => String(v ?? "").toLowerCase().includes(q))));
   const lab = Object.fromEntries(c.f.map(x => [x[0], x[1]]));
 
@@ -635,7 +646,7 @@ function drawData() {
               ? `<td><span class="badge brand" style="border-color:${esc(sum.color)}44"><span style="width:7px;height:7px;border-radius:99px;background:${esc(sum.color)}"></span>Terjadwal · ${sum.totalJp} JP</span></td>`
               : `<td><span class="badge">Belum ditautkan</span></td>`;
           }
-          return `<tr>${c.show.map(k => `<td title="${esc(r[k])}">${esc(r[k] || "-")}</td>`).join("")}${rCell}${canEdit() ? `<td class="act"><button class="btn sec sm" data-aksi="ubah" data-id="${esc(r.id)}">Ubah</button><button class="btn danger sm" data-aksi="hapus" data-id="${esc(r.id)}">Hapus</button></td>` : ""}</tr>`;
+          return `<tr>${c.show.map((k, i) => `<td title="${esc(r[k])}" data-l="${esc(lab[k])}">${esc(r[k] || "-")}${i ? "" : `<button type="button" class="hp rinci" data-aksi="rinci" aria-expanded="false">Rincian</button>`}</td>`).join("")}${rCell}${canEdit() ? `<td class="act"><button class="btn sec sm" data-aksi="ubah" data-id="${esc(r.id)}">Ubah</button><button class="btn danger sm" data-aksi="hapus" data-id="${esc(r.id)}">Hapus</button></td>` : ""}</tr>`;
         }).join("")
       }</tbody></table>`
     : `<div class="empty">Tidak ada data yang cocok.</div>`;
@@ -1080,26 +1091,35 @@ function renderTabBuat() {
       <span><b>Mode Edit Surat:</b> Mengubah surat nomor <b>${esc(ed.nomor_lengkap)}</b></span>
       <button type="button" class="btn sec sm" id="scancel_edit">Batal Edit</button>
     </div>` : ""}
-    <div class="grid">
-      <div><label>Jenis Surat *</label><select id="sj" ${ed ? "disabled" : ""}>${Object.entries(JENIS).map(([k, v]) => `<option value="${k}">${v.n}</option>`).join("")}</select></div>
+    <div class="surat-dua">
+    <aside class="jenis pc"><h3>Jenis surat</h3>${Object.entries(JENIS).map(([k, v]) => `<button type="button" data-jenis="${k}" ${ed ? "disabled" : ""}>${v.n}</button>`).join("")}</aside>
+    <div id="sisian">
+    <h3 class="surat-nama pc" id="snama"></h3>
+    <div class="grid" data-langkah="3">
       <div><label>Tanggal Surat *</label><input id="st" type="date" value="${ed ? esc(ed.tanggal_surat) : hariIni()}"></div>
-      <div><label>Nomor Urut Surat (otomatis, dapat diubah) *</label><input id="sno" type="number" min="1"></div>
-      <div><label>Pratinjau Nomor Lengkap</label><div class="preview-no" id="sprev">-</div></div>
+      <div><label>Nomor Urut *</label><input id="sno" type="number" min="1"></div>
+      <div><label>Nomor Lengkap</label><div class="preview-no" id="sprev">-</div></div>
       <div><label>Tempat Ditandatangani *</label><input id="stmpt" type="text" placeholder="Contoh: Sarroanging / Rumbia" value="${esc(ed ? (edDet.tmpt || "") : lsGet("silima_last_tempat"))}"></div>
       <div><label>Status Penandatangan</label><select id="sttd_role"><option value="definitif">Kepala Sekolah</option><option value="plt">Plt. Kepala Sekolah</option><option value="plh">Plh. Kepala Sekolah</option></select></div>
       ${(ASET.ttd_kepsek || ASET.stempel) ? `<div class="full"><label style="display:flex;gap:8px;align-items:center;font-weight:500;color:var(--tx);cursor:pointer;margin-top:14px"><input type="checkbox" id="sdig">Sertakan tanda tangan digital &amp; stempel Kepala Sekolah pada surat ini</label></div>` : ""}
-      <div class="full" id="sw"></div>
     </div>
-    <div class="grid" id="sx"></div>
-    <div class="err" id="se"></div>
-    <div class="row">
+    <div data-langkah="1">
+      <div class="hp"><label>Jenis Surat *</label><select id="sj" ${ed ? "disabled" : ""}>${Object.entries(JENIS).map(([k, v]) => `<option value="${k}">${v.n}</option>`).join("")}</select></div>
+      <div class="grid" id="sx"></div>
+    </div>
+    <div data-langkah="2" id="sw"></div>
+    <div data-langkah="4" class="hp periksa" id="speriksa"></div>
+    <div class="err" id="se" role="alert"></div>
+    <div class="row pc">
       ${ed ? `<button type="button" class="btn sec" id="scancel_btn">Batal</button>` : ""}
-      <button class="btn" id="sbtn">${ed ? "Simpan Perubahan &amp; Pratinjau" : "Buat &amp; Pratinjau Surat"}</button>
+      <button class="btn" id="sbtn">${ed ? "Simpan perubahan" : "Simpan dan cetak"}</button>
     </div>
+    </div></div>
   </div>`;
   const updatePreviewNo = () => { $("#sprev").textContent = formatNomorLengkap($("#sno").value, $("#sj").value, $("#st").value); };
   const syncNomor = () => { $("#sno").value = getNextNomorUrut($("#sj").value, $("#st").value); updatePreviewNo(); };
   $("#sj").onchange = () => { syncNomor(); suratForm(); };
+  document.querySelectorAll("[data-jenis]").forEach(b => b.onclick = () => { $("#sj").value = b.dataset.jenis; $("#se").textContent = ""; $("#sj").onchange(); });
   $("#st").onchange = () => { if (!editingSurat) syncNomor(); else updatePreviewNo(); };
   $("#sno").oninput = updatePreviewNo;
   $("#sbtn").onclick = buatSurat;
@@ -1117,6 +1137,63 @@ function renderTabBuat() {
   } else {
     syncNomor(); suratForm();
   }
+  bertahap($("#sisian"), {
+    judul: ["Surat apa yang mau dibuat?", () => JENIS[$("#sj").value].who === "guru*" ? "Siapa yang ditugaskan?" : "Surat ini untuk siapa?", "Nomor dan tanggalnya sudah benar?", "Periksa suratnya"],
+    galat: $("#se"),
+    periksa: () => {
+      const s = kumpulSurat(); if (!s) return false;
+      lembar($("#speriksa"), htmlSurat({ jenis: s.jk, nomor_lengkap: s.nomor, detail: s.d }));
+      return true;
+    },
+    simpan: ed ? "Simpan perubahan" : "Simpan dan cetak", tombol: () => $("#sbtn").click()
+  });
+}
+
+/* ---------- Isian bertahap untuk layar HP ----------
+   Di laptop semua bagian [data-langkah] terlihat sekaligus. Di HP hanya satu
+   langkah yang tampil; isiannya sama, jadi tidak hilang bila layar diputar. */
+function bertahap(root, { judul, galat, periksa, simpan, tombol, mulai = 1, pindah }) {
+  const n = judul.length, atas = document.createElement("div"), bawah = document.createElement("div");
+  atas.className = "hp tahap-atas"; bawah.className = "hp tahap-bawah";
+  root.prepend(atas); root.append(bawah);
+  root.addEventListener("input", () => { galat.textContent = ""; });
+  let k = mulai;
+  const cek = () => {
+    for (const bag of root.querySelectorAll(`[data-langkah="${k}"]`)) for (const l of bag.querySelectorAll("label")) {
+      if (!l.offsetParent || !/\*\s*$/.test(l.textContent)) continue;
+      const nama = l.textContent.replace(/\(.*?\)|\*|^\s*\d+\.\s*/g, "").trim(), pilih = l.parentElement.querySelector(":scope > .chk");
+      if (pilih) { if (!pilih.querySelector("input:checked")) return `Pilih paling sedikit satu nama.`; continue; }
+      const f = l.parentElement.querySelector("input:not([type=checkbox]),select,textarea");
+      if (f && f.offsetParent && !f.value.trim()) { f.focus(); return `Isi dulu: ${nama}.`; }
+    }
+    return "";
+  };
+  const gambar = () => {
+    root.querySelectorAll("[data-langkah]").forEach(b => b.classList.toggle("lewat", Number(b.dataset.langkah) !== k));
+    const j = judul[k - 1];
+    atas.innerHTML = `<p>Langkah ${k} dari ${n}</p><div aria-hidden="true">${judul.map((_, i) => `<i class="${i < k ? "sudah" : ""}"></i>`).join("")}</div><h3 tabindex="-1">${typeof j === "function" ? j() : j}</h3>`;
+    bawah.innerHTML = `${k > 1 ? `<button type="button" class="btn sec">Kembali</button>` : ""}<button type="button" class="btn">${k < n ? "Lanjut" : simpan}</button>`;
+    const [a, b] = k > 1 ? bawah.children : [null, bawah.children[0]];
+    if (a) a.onclick = () => ke(k - 1);
+    b.onclick = () => {
+      if (k === n) return tombol();
+      galat.textContent = cek(); if (galat.textContent) return;
+      if (k === n - 1 && !periksa()) return;
+      ke(k + 1);
+    };
+    pindah?.(k);
+  };
+  const ke = x => { k = x; galat.textContent = ""; gambar(); atas.querySelector("h3").focus({ preventScroll: true }); atas.scrollIntoView({ block: "start" }); };
+  gambar();
+}
+// Lembar periksa memakai gaya cetakan yang sama dengan #sp.
+function lembar(el, html) {
+  if (!$("#gaya-lembar")) {
+    const css = [];
+    for (const s of document.styleSheets) try { for (const r of s.cssRules) if (r.selectorText?.startsWith("#sp ") && !/\.bar|\.sp-sheet/.test(r.selectorText)) css.push(r.cssText.replaceAll("#sp ", ".lembar ")); } catch (_) { /* berkas gaya dari situs lain */ }
+    document.head.appendChild(Object.assign(document.createElement("style"), { id: "gaya-lembar", textContent: css.join("\n") }));
+  }
+  el.innerHTML = `<div class="lembar">${html}</div>`;
 }
 
 function isiFormEditSurat(ed) {
@@ -1186,9 +1263,11 @@ function wireSiswaPicker(preferIX) {
 
 function suratForm() {
   const jk = $("#sj").value, j = JENIS[jk];
+  $("#snama").textContent = j.n;
+  document.querySelectorAll("[data-jenis]").forEach(b => b.setAttribute("aria-pressed", b.dataset.jenis === jk));
   if (j.who === "guru*") {
-    $("#sw").innerHTML = `<label>Guru yang Ditugaskan (pilih satu atau lebih) *</label>
-      <div class="chk">${S.guru.length ? S.guru.map(g => `<label><input type="checkbox" value="${g.id}">${esc(g.nama)}${g.nip ? " (" + esc(g.nip) + ")" : ""}</label>`).join("") : "<span style='color:var(--mut)'>Belum ada data guru.</span>"}</div>`;
+    $("#sw").innerHTML = `<label>Guru yang Ditugaskan *</label>
+      <div class="chk pilih">${S.guru.length ? S.guru.map(g => `<label><input type="checkbox" value="${g.id}"><span>${esc(g.nama)}</span></label>`).join("") : "<span style='color:var(--mut)'>Belum ada data guru.</span>"}</div>`;
   } else if (j.who === "guru") {
     $("#sw").innerHTML = `<label>Pilih Guru *</label><select id="sp1">${S.guru.map(x => `<option value="${x.id}">${esc(x.nama)}${x.nip ? " - NIP. " + esc(x.nip) : ""}</option>`).join("")}</select>`;
   } else if (j.who === "siswa") {
@@ -1263,47 +1342,55 @@ function suratForm() {
   }
 }
 
-async function buatSurat() {
+// Mengumpulkan dan memeriksa isian surat tanpa menyimpan.
+function kumpulSurat() {
   const jk = $("#sj").value, j = JENIS[jk], tgl = $("#st").value, noUrut = Number($("#sno").value), tmpt = $("#stmpt").value.trim(), E = $("#se");
   E.textContent = "";
-  if (!tgl) { E.textContent = "Isi tanggal surat."; return; }
-  if (!noUrut || noUrut < 1) { E.textContent = "Nomor urut surat minimal 1."; return; }
-  if (!tmpt) { E.textContent = "Isi tempat ditandatangani."; return; }
+  if (!tgl) { E.textContent = "Isi tanggal surat."; return null; }
+  if (!noUrut || noUrut < 1) { E.textContent = "Nomor urut surat minimal 1."; return null; }
+  if (!tmpt) { E.textContent = "Isi tempat ditandatangani."; return null; }
 
   const d = { tgl, tmpt, ttd_role: $("#sttd_role").value };
   document.querySelectorAll("[data-s]").forEach(i => d[i.dataset.s] = i.value.trim());
-  if (j.f.some(([k, , t]) => t !== "opt" && !d[k])) { E.textContent = "Lengkapi semua isian wajib."; return; }
+  if (j.f.some(([k, , t]) => t !== "opt" && !d[k])) { E.textContent = "Lengkapi semua isian wajib."; return null; }
 
   let nama;
   if (j.who === "guru*") {
     d.orang = [...document.querySelectorAll("#sw input:checked")].map(c => S.guru.find(g => g.id === c.value));
-    if (!d.orang.length) { E.textContent = "Pilih minimal satu guru."; return; }
+    if (!d.orang.length) { E.textContent = "Pilih minimal satu guru."; return null; }
     nama = d.orang.map(o => o.nama).join(", ");
   } else if (j.who === "siswa_masuk") {
     const o = { nama: $("#sm_nama").value.trim(), nisn: $("#sm_nisn").value.trim(), tempat_lahir: $("#sm_tmplahir").value.trim(),
       tanggal_lahir: $("#sm_tgllahir").value, jk: $("#sm_jk").value, kelas: $("#sm_kelas").value,
       sekolah_asal: $("#sm_asal").value.trim(), nama_ortu: $("#sm_ortu").value.trim(), alasan: $("#sm_alasan").value.trim() };
-    if (!o.nama || !o.tempat_lahir || !o.tanggal_lahir || !o.sekolah_asal || !o.nama_ortu || !o.alasan) { E.textContent = "Lengkapi semua data wajib calon siswa."; return; }
+    if (!o.nama || !o.tempat_lahir || !o.tanggal_lahir || !o.sekolah_asal || !o.nama_ortu || !o.alasan) { E.textContent = "Lengkapi semua data wajib calon siswa."; return null; }
     d.orang = o; nama = o.nama;
   } else {
     const src = j.who === "guru" ? S.guru : S.siswa;
     d.orang = src.find(x => x.id === $("#sp1")?.value);
-    if (!d.orang) { E.textContent = "Pilih nama terlebih dahulu."; return; }
+    if (!d.orang) { E.textContent = "Pilih nama terlebih dahulu."; return null; }
     nama = d.orang.nama;
     if (j.who === "siswa_lulus" && $("#skl_mode").value === "nilai") {
       const nl = bacaNilai("sn");
-      if (Object.values(nl).some(v => v == null || v < 0 || v > 100)) { E.textContent = "Isi semua nilai (0–100)."; return; }
+      if (Object.values(nl).some(v => v == null || v < 0 || v > 100)) { E.textContent = "Isi semua nilai (0–100)."; return null; }
       d.nilai = nl;
     }
   }
 
-  lsSet("silima_last_tempat", tmpt);
-  if (jk === "keterangan_lulus") lsSet("silima_tgl_lulus", d.tgl_lulus);
   const yr = new Date(tgl + "T00:00:00").getFullYear(), key = `${jk}_${yr}`;
   const nomor = formatNomorLengkap(noUrut, jk, tgl);
   const jab = d.ttd_role === "plt" ? "Plt. Kepala Sekolah" : d.ttd_role === "plh" ? "Plh. Kepala Sekolah" : "Kepala Sekolah";
   d.penandatangan = `${sekolah().kep} (${jab})`;
   d.ttd_digital = !!$("#sdig")?.checked;
+  return { jk, tgl, noUrut, tmpt, d, nama, yr, key, nomor };
+}
+
+async function buatSurat() {
+  const s = kumpulSurat(), E = $("#se");
+  if (!s) return;
+  const { jk, tgl, noUrut, tmpt, d, nama, yr, key, nomor } = s;
+  lsSet("silima_last_tempat", tmpt);
+  if (jk === "keterangan_lulus") lsSet("silima_tgl_lulus", d.tgl_lulus);
 
   $("#sbtn").disabled = true;
   let dupQ = sb.from("silima_surat_log").select("nomor_lengkap").eq("jenis", jk).eq("nomor_urut", noUrut)
@@ -1454,7 +1541,7 @@ const DOK = {
   })
 };
 
-async function preview(r) {
+function htmlSurat(r) {
   const d = r.detail, jk = r.jenis, s = sekolah();
   const pre = d.ttd_role === "plt" ? "Plt. Kepala " : d.ttd_role === "plh" ? "Plh. Kepala " : "Kepala ";
   const h = {
@@ -1464,9 +1551,10 @@ async function preview(r) {
   };
   const dok = DOK[jk](d, d.orang, h);
   const jabTtd = d.ttd_role === "plt" ? "Plt. Kepala Sekolah" : d.ttd_role === "plh" ? "Plh. Kepala Sekolah" : "Kepala Sekolah";
-  showDoc(`${kopHtml()}<div class="${dok.ringkas ? "ringkas" : ""}"><h3 class="jd">${dok.judul}</h3><div class="no">Nomor: ${esc(r.nomor_lengkap)}</div>${dok.isi}
-    <div class="ttdrow"><div class="ttd">${ttdMetaHtml(d.tmpt || "Sarroanging", tglIndo(d.tgl))}Mengetahui,<br>${jabTtd}${ttdBox(d.ttd_digital)}<b><u>${esc(s.kep)}</u></b>${s.nip ? `<br>NIP. ${esc(s.nip)}` : ""}</div></div></div>`);
+  return `${kopHtml()}<div class="${dok.ringkas ? "ringkas" : ""}"><h3 class="jd">${dok.judul}</h3><div class="no">Nomor: ${esc(r.nomor_lengkap)}</div>${dok.isi}
+    <div class="ttdrow"><div class="ttd">${ttdMetaHtml(d.tmpt || "Sarroanging", tglIndo(d.tgl))}Mengetahui,<br>${jabTtd}${ttdBox(d.ttd_digital)}<b><u>${esc(s.kep)}</u></b>${s.nip ? `<br>NIP. ${esc(s.nip)}` : ""}</div></div></div>`;
 }
+async function preview(r) { showDoc(htmlSurat(r)); }
 
 /* ---------- 10. Transkrip Nilai ---------- */
 async function transkripPage() {
