@@ -12,7 +12,9 @@ const BI = {
   dimuat: false, memuat: false, galat: null, izin: null, uid: null, mapel: [],
   siswa: [], semester: [], pengaturan: {},
   cari: '', status: 'aktif', rinci: 'ALL', akhir: 'ALL', kelas: 'ALL', tahun: 'ALL',
-  buka: null, bagian: 'biodata', detail: null, draf: {}
+  buka: null, bagian: 'biodata', detail: null, draf: {},
+  hal: '', np: { teks: '', th: null, mulai: '', abjad: true, cek: '' },
+  lk: { hal: 'isi', kelas: '', set: 'periodik', kurang: false, draf: {} }
 };
 const BI_AWAL = JSON.stringify(BI);
 
@@ -123,9 +125,9 @@ const BI_BAGIAN = [
   ['B. Tempat Tinggal', [
     ['alamat_jalan', 'Alamat'], ['rt', 'RT'], ['rw', 'RW'], ['dusun', 'Dusun'], ['desa_kelurahan', 'Desa/Kelurahan'], ['kecamatan', 'Kecamatan'],
     ['kabupaten_kota', 'Kabupaten/Kota'], ['kode_pos', 'Kode pos'], ['nomor_telepon_seluler', 'Nomor HP'], ['nomor_telepon_rumah', 'Telepon rumah'], ['email', 'Email'],
-    ['tinggal_dengan', 'Tinggal dengan'], ['jarak_sekolah', 'Jarak ke sekolah']]],
+    ['tinggal_dengan', 'Tinggal dengan'], ['jarak_sekolah', 'Jarak ke sekolah (km)'], ['waktu_tempuh', 'Waktu tempuh (menit)']]],
   ['C. Kesehatan', [
-    ['golongan_darah', 'Golongan darah'], ['tinggi_badan', 'Tinggi badan (cm)'], ['berat_badan', 'Berat badan (kg)'],
+    ['golongan_darah', 'Golongan darah'], ['tinggi_badan', 'Tinggi badan (cm)'], ['berat_badan', 'Berat badan (kg)'], ['lingkar_kepala', 'Lingkar kepala (cm)'],
     ['kebutuhan_khusus', 'Kebutuhan khusus'], ['riwayat_penyakit', 'Penyakit yang pernah diderita']]],
   ['D. Ayah Kandung', biOrtu('ayah', 'ayah')],
   ['E. Ibu Kandung', biOrtu('ibu', 'ibu')],
@@ -301,6 +303,7 @@ async function biMuat(){
     const data = await biStore().muat();
     if (!BI.mapel.length){ const { data: mp } = await sb.from('erapor_mapel').select('nama,singkat').order('nama'); BI.mapel = mp || []; }
     Object.assign(BI, data);
+    BI.siswa.forEach(s => { s.nis = biNilai(s, 'nipd') || s.nis; });
     BI.siswa.sort((a, b) => a.nama.localeCompare(b.nama));
     BI.dimuat = true;
     if (BI.buka) await biMuatDetail(BI.buka);
@@ -357,6 +360,8 @@ function renderBukuInduk(app){
   }
   const s = BI.buka && BI.siswa.find(x => x.id === BI.buka);
   if (s && BI.detail && BI.detail.id === s.id) return biHalamanDetail(app, s);
+  if (BI.hal === 'nipd') return biHalamanNipd(app);
+  if (BI.hal === 'lengkapi') return biHalamanLengkapi(app);
   biHalamanDaftar(app);
 }
 
@@ -395,6 +400,8 @@ function biHalamanDaftar(app){
 
   app.append(...[
     h('div', { class: 'head' }, h('h2', {}, 'Buku Induk Siswa'),
+      biTombol('', 'table-properties', 'Lengkapi Data', () => { BI.hal = 'lengkapi'; BI.lk.hal = 'isi'; render(); window.scrollTo(0, 0); }),
+      biTombol('', 'hash', 'NIPD', () => { BI.hal = 'nipd'; render(); window.scrollTo(0, 0); }),
       biTombol('', 'award', 'Luluskan Kelas 9', biModalLulus),
       biTombol('primary', 'archive', 'Arsipkan Nilai', biModalArsip)),
     h('p', { class: 'hint atas' }, 'Data siswa ditarik dari Dapodik lewat LONTARA di komputer sekolah.' + (tarik ? ' Perubahan terakhir dari Dapodik: ' + biTglIndo(biTglLokal(tarik)) + '.' : '')),
@@ -464,6 +471,7 @@ function biHalamanDetail(app, s){
     if (!baru.nama) throw new Error('Nama siswa wajib diisi.');
     const kembar = baru.nisn && BI.siswa.find(x => x.id !== s.id && x.nisn === baru.nisn && x.status !== 'dibatalkan');
     if (kembar) throw new Error('NISN ' + baru.nisn + ' sudah dipakai ' + kembar.nama + '.');
+    npTolakKembar(baru, s);
     const beda = biBeda(s, baru);
     if (beda.length) await biStoreSiswa(baru, 'Biodata diubah', beda, 'Biodata ' + baru.nama + ' disimpan.', () => { delete BI.draf[s.id]; });
     else { delete BI.draf[s.id]; render(); toast('Tidak ada perubahan.'); }
@@ -516,6 +524,250 @@ async function biStoreSiswa(baru, aksi, beda, pesan, sesudah){
   await biMuat();
   render();
   toast(pesan);
+}
+
+/* ---------------- NIPD: cek nomor dan buat nomor baru ----------------
+   Susunan NIPD: 2 angka tahun masuk + nomor urut yang terus berlanjut antar angkatan (contoh 26823).
+   Nomor yang sudah dibagikan tetapi belum masuk lewat Dapodik dicatat di pengaturan.nipd_pesan supaya tidak terbagi dua kali. */
+const npPecah = (t) => { const m = /^(\d\d)(\d{3,4})$/.exec(t || ''); return m ? { th: +m[1], urut: +m[2] } : null; };
+const npPesan = () => Array.isArray(BI.pengaturan.nipd_pesan) ? BI.pengaturan.nipd_pesan : [];
+const npOrangSama = (s, p) => (s.nisn && p.nisn) ? s.nisn === p.nisn : normNama(s.nama) === normNama(p.nama);
+const npKet = (s) => s.nama + ' (' + (s.status === 'aktif' ? s.kelas || 'aktif' : BI_STATUS[s.status][0].toLowerCase()) + ')';
+/* Pemilik sebuah nomor: siswa di buku induk (termasuk alumni dan yang pindah) serta nomor pesanan. */
+function npPemilik(no, kecuali){
+  return [...BI.siswa.filter(s => s.nis === no && s.id !== kecuali && s.status !== 'dibatalkan').map(npKet),
+    ...npPesan().filter(p => p.nipd === no && !BI.siswa.some(s => s.nis === no && npOrangSama(s, p))).map(p => p.nama + ' (nomor pesanan)')];
+}
+function npTolakKembar(baru, lama){
+  if (!baru.nis || (lama && lama.nis === baru.nis)) return;
+  const p = [...BI.siswa.filter(s => s.nis === baru.nis && s.id !== baru.id && s.status !== 'dibatalkan').map(npKet),
+    ...npPesan().filter(x => x.nipd === baru.nis && !npOrangSama(baru, x)).map(x => x.nama + ' (nomor pesanan)')];
+  if (p.length) throw new Error('NIS/NIPD ' + baru.nis + ' sudah dipakai ' + p.join(', ') + '.');
+}
+function npRingkas(){
+  const yy = new Date().getFullYear() % 100, semua = [...BI.siswa.map(s => ({ no: s.nis, nama: s.nama })), ...npPesan().map(p => ({ no: p.nipd, nama: p.nama }))];
+  /* Hanya awalan beberapa tahun terakhir yang dihitung, supaya nomor alumni dengan susunan lama tidak mengacaukan urutan. */
+  const baru = semua.map(x => ({ ...x, ...npPecah(x.no) })).filter(x => x.urut != null && x.th >= yy - 5 && x.th <= yy + 1).sort((a, b) => b.urut - a.urut);
+  const beda = [...new Set(baru.map(x => x.urut))];
+  return { puncak: baru[0] || null, loncat: beda.length > 1 && beda[0] - beda[1] > 100 ? beda[1] : null, nomor: new Set(semua.map(x => x.no).filter(Boolean)), urut: new Set(beda) };
+}
+/* Satu baris satu siswa. Boleh ditempel dari Excel: kolom NISN, nomor, dan L/P dikenali sendiri. */
+function npBacaNama(teks){
+  const judul = (b) => b.split(/\t|;/).some(c => /^nama(\s+(siswa|lengkap|peserta didik))?$/i.test(bersihkan(c)));
+  return String(teks || '').split(/\r?\n/).filter(b => !judul(b)).map(b => {
+    let nisn = '', nama = '';
+    for (let sel of b.split(/\t|;/)){
+      sel = bersihkan(sel);
+      const m = /(?:^|\s)(\d{10})(?=\s|$)/.exec(sel); if (m && !nisn){ nisn = m[1]; sel = bersihkan(sel.replace(m[1], '')); }
+      if (/^\d{8,9}$/.test(sel) && !nisn){ nisn = sel.padStart(10, '0'); continue; }
+      sel = sel.replace(/^\d{1,3}\s*[.)]\s*/, '').replace(/^\d{1,3}\s+(?=\D)/, '');
+      if (!nama && /[a-z]{2}/i.test(sel) && !/^(laki|perempuan)/i.test(sel)) nama = sel;
+    }
+    return { nama, nisn };
+  }).filter(x => x.nama);
+}
+function npSusun(){
+  const N = BI.np, R = npRingkas(), daftar = npBacaNama(N.teks), kini = String(new Date().getFullYear() % 100);
+  /* Awalan: yang diketik operator, lalu tanggal masuk siswa dari Dapodik, lalu tahun ini. */
+  const awalan = (x) => { const s = npTujuan(x); return N.th ? String(N.th).padStart(2, '0') : s && s.tahun_masuk ? String(s.tahun_masuk).slice(-2) : kini; };
+  if (N.abjad) daftar.sort((a, b) => a.nama.localeCompare(b.nama, 'id', { sensitivity: 'base' }));
+  let no = +N.mulai || (R.puncak ? R.puncak.urut + 1 : 1);
+  const lihat = new Map();
+  return daftar.map(x => {
+    const o = { ...x, nipd: '', lewat: false, catatan: '' }, kunci = normNama(x.nama);
+    const punya = BI.siswa.filter(s => s.nis && s.status !== 'dibatalkan').map(s => ({ nama: s.nama, nisn: s.nisn, no: s.nis, ket: npKet(s) })).concat(npPesan().map(p => ({ nama: p.nama, nisn: p.nisn, no: p.nipd, ket: p.nama + ' (nomor pesanan)' })));
+    const pasti = x.nisn && punya.find(p => p.nisn === x.nisn), mirip = punya.find(p => normNama(p.nama) === kunci && !(p.nisn && x.nisn && p.nisn !== x.nisn));
+    if (pasti){ o.lewat = true; o.catatan = 'Dilewati. Sudah punya NIPD ' + pasti.no; }
+    else if (x.nisn && lihat.has(x.nisn)){ o.lewat = true; o.catatan = 'Dilewati. NISN sama dengan ' + lihat.get(x.nisn); }
+    else if (mirip) o.catatan = 'Nama sama dengan ' + mirip.ket + ', NIPD ' + mirip.no + '. Pastikan bukan siswa yang sama.';
+    else if (lihat.has(kunci)) o.catatan = 'Nama ini ada dua kali di daftar.';
+    if (!o.catatan) o.catatan = npTujuan(x) ? 'Langsung masuk ke buku induk' : 'Belum ada di buku induk, nomornya dipesan';
+    if (x.nisn) lihat.set(x.nisn, x.nama); lihat.set(kunci, x.nama);
+    if (!o.lewat){
+      const th = awalan(x);
+      while (R.nomor.has(th + String(no).padStart(3, '0')) || R.urut.has(no)) no++;
+      o.nipd = th + String(no++).padStart(3, '0');
+    }
+    return o;
+  });
+}
+/* Siswa buku induk yang NIPD-nya kosong: dicocokkan lewat NISN, atau nama yang hanya ada satu. */
+function npTujuan(x){
+  const c = BI.siswa.filter(s => s.status === 'aktif' && !s.nis), n = x.nisn && c.find(s => s.nisn === x.nisn);
+  if (n) return n;
+  const m = c.filter(s => normNama(s.nama) === normNama(x.nama) && !(s.nisn && x.nisn));
+  return m.length === 1 ? m[0] : null;
+}
+/* Nomor untuk siswa yang sudah ada langsung ditulis ke datanya; sisanya dicatat sebagai pesanan. */
+function npBagi(daftar){
+  const siswa = [], riwayat = [], sisa = [], ada = new Set();
+  for (const x of daftar){
+    const s = npTujuan(x); if (!s || ada.has(s.id)){ sisa.push(x); continue; }
+    ada.add(s.id); const n = biTurunan({ ...s, pelengkap: { ...s.pelengkap, nipd: x.nipd } });
+    siswa.push(biKirim(n)); riwayat.push({ siswa_id: s.id, aksi: 'NIPD diberikan', perubahan: biBeda(s, n) });
+  }
+  return { siswa, riwayat, sisa };
+}
+async function npSalin(baris){
+  const teks = baris.map(b => [b.nama, b.nisn || '', b.nipd].join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(teks); }
+  catch (e){ const t = h('textarea', { style: 'position:fixed;opacity:0' }); t.value = teks; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (!ok) throw new Error('Browser tidak mengizinkan menyalin.'); }
+  toast(baris.length + ' baris disalin: nama, NISN, NIPD. Bisa ditempel di Excel.');
+}
+/* Data dimuat ulang tepat sebelum menyimpan, supaya nomor yang baru dipakai di perangkat lain ikut terhitung. */
+async function npSimpanPesan(ubah, pesan){
+  await biMuat(); if (BI.galat){ render(); throw BI.galat; }
+  await biSimpan({ pengaturan: { ...BI.pengaturan, nipd_pesan: ubah(npPesan()) } }, pesan);
+}
+function biHalamanNipd(app){
+  const N = BI.np, R = npRingkas();
+  const aktif = BI.siswa.filter(s => s.status === 'aktif'), tanpa = aktif.filter(s => !s.nis && !npPesan().some(p => npOrangSama(s, p)));
+  const per = new Map(); BI.siswa.forEach(s => { if (s.nis && s.status !== 'dibatalkan') per.set(s.nis, [...(per.get(s.nis) || []), s]); });
+  const kembar = [...per].filter(([, v]) => v.length > 1), aneh = aktif.filter(s => s.nis && !npPecah(s.nis));
+
+  const hasil = h('p', { class: 'np-hasil', 'aria-live': 'polite' });
+  const cek = () => { const t = N.cek.replace(/\s/g, ''); hasil.className = 'np-hasil';
+    if (!t){ hasil.textContent = 'Ketik nomornya untuk melihat siapa yang memakai.'; return; }
+    if (!/^\d{5,}$/.test(t)){ hasil.textContent = 'Ketik lengkap, paling sedikit 5 angka.'; return; }
+    const p = npPemilik(t); hasil.classList.add(p.length ? 'pakai' : 'bebas');
+    hasil.textContent = p.length ? t + ' sudah dipakai ' + p.join(', ') + '.' : t + ' belum dipakai siapa pun di buku induk.'; };
+
+  const pratinjau = h('div', {}), segar = () => {
+    const b = npSusun(), jadi = b.filter(x => !x.lewat);
+    pratinjau.replaceChildren(...(b.length ? [
+      h('div', { class: 'tw' }, h('table', { class: 'np-tabel' }, h('thead', {}, h('tr', {}, ['NIPD', 'Nama siswa', 'NISN', 'Catatan'].map(t => h('th', {}, t)))),
+        h('tbody', {}, b.map(x => h('tr', { class: x.lewat ? 'lewat' : '' }, h('td', { class: 'no' }, x.nipd || '-'), h('td', { class: 'nm' }, x.nama), h('td', {}, x.nisn || '-'), h('td', { class: 'cat' }, x.catatan)))))),
+      h('div', { class: 'baris np-aksi' }, jadi.length ? biTombol('primary', 'check', 'Simpan ' + jadi.length + ' nomor', async () => {
+        const lama = jadi.map(x => x.nipd).join();
+        await biMuat(); if (BI.galat){ render(); throw BI.galat; }
+        const kini = npSusun().filter(x => !x.lewat);
+        if (kini.map(x => x.nipd).join() !== lama){ render(); throw new Error('Ada nomor yang baru saja dipakai. Daftarnya sudah dihitung ulang, periksa lalu simpan lagi.'); }
+        const tgl = biHariIni(), g = npBagi(kini);
+        await biStore().simpan({ siswa: g.siswa, riwayat: g.riwayat, pengaturan: { ...BI.pengaturan, nipd_pesan: [...npPesan(), ...g.sisa.map(x => ({ nipd: x.nipd, nama: x.nama, nisn: x.nisn, tgl }))] } });
+        N.teks = ''; N.mulai = ''; await biMuat(); render(); toast([g.siswa.length ? g.siswa.length + ' NIPD masuk ke buku induk.' : '', g.sisa.length ? g.sisa.length + ' nomor dipesan untuk siswa yang belum ada di buku induk.' : ''].filter(Boolean).join(' '));
+      }) : null, h('span', { class: 'status' }, 'Setelah disimpan, nomor ini tidak akan diberikan ke siswa lain.'))].filter(Boolean)
+      : [h('p', { class: 'empty' }, 'Nomor muncul di sini setelah nama diisi.')]));
+    refreshIcons();
+  };
+  const teks = h('textarea', { id: 'np-teks', rows: '7', placeholder: 'Satu baris satu siswa.\nBoleh ditempel dari Excel, dengan atau tanpa NISN.', oninput: (e) => { N.teks = e.target.value; segar(); } }, N.teks);
+  const isiKecil = (id, label, nilai, ph, ubah) => h('div', {}, h('label', { class: 'f', for: id }, label), h('input', { id, type: 'text', inputmode: 'numeric', value: nilai, placeholder: ph, oninput: (e) => { ubah(e.target.value.replace(/\D/g, '')); segar(); } }));
+  const pesan = npPesan().map(p => { const s = BI.siswa.filter(x => x.nis === p.nipd && x.status !== 'dibatalkan'); return { ...p, masuk: s.some(x => npOrangSama(x, p)), lain: s.find(x => !npOrangSama(x, p)) }; }).sort((a, b) => a.nipd.localeCompare(b.nipd));
+  const siap = npBagi(pesan.filter(p => !p.masuk && !p.lain)), sembilan = aktif.filter(s => !s.nis && (s.tingkat === 9 || deteksiTingkat(s.kelas) === 9));
+  const tunggu = pesan.filter(p => !p.masuk), masuk = pesan.filter(p => p.masuk);
+
+  app.append(...[
+    h('div', { class: 'head' }, h('button', { class: 'sm', onclick: () => { BI.hal = ''; render(); } }, ikon('arrow-left'), 'Kembali'), h('h2', {}, 'NIPD Siswa')),
+    h('div', { class: 'panel pad np-atas' },
+      h('div', {}, h('span', { class: 'status' }, 'Nomor berikutnya'), h('b', { class: 'np-besar' }, String(N.th || new Date().getFullYear() % 100).padStart(2, '0') + String(R.puncak ? R.puncak.urut + 1 : 1).padStart(3, '0')),
+        h('span', { class: 'status' }, R.puncak ? 'Terakhir dipakai: ' + R.puncak.no + ', ' + R.puncak.nama : 'Belum ada NIPD di buku induk')),
+      h('div', { class: 'np-cek' }, h('label', { class: 'f', for: 'np-cek' }, 'Cek satu nomor'), h('input', { id: 'np-cek', type: 'text', inputmode: 'numeric', placeholder: 'Contoh: 26824', value: N.cek, oninput: (e) => { N.cek = e.target.value; cek(); } }), hasil)),
+    R.loncat ? h('p', { class: 'msg err' }, 'Nomor ' + R.puncak.no + ' (' + R.puncak.nama + ') jauh di atas nomor sebelumnya, urut ' + R.loncat + '. Kalau itu salah ketik, betulkan di Dapodik, atau isi sendiri kolom Mulai dari urut.') : null,
+    sembilan.length ? h('p', { class: 'msg err' }, sembilan.length + ' siswa kelas 9 belum punya NIPD dan akan invalid di Dapodik: ' + sembilan.map(s => s.nama).join(', ') + '.') : null,
+    kembar.length ? h('div', { class: 'msg err' }, h('b', {}, kembar.length + ' NIPD dipakai lebih dari satu siswa'), kembar.map(([no, v]) => h('div', {}, no + ': ' + v.map(npKet).join(', ')))) : null,
+    aneh.length ? h('div', { class: 'msg info' }, h('b', {}, 'Susunan NIPD tidak biasa'), aneh.map(s => h('div', {}, s.nis + ': ' + npKet(s)))) : null,
+    h('div', { class: 'panel pad' }, h('h3', {}, 'Buat NIPD baru'),
+      h('div', { class: 'np-buat' },
+        h('div', {}, h('label', { class: 'f', for: 'np-teks' }, 'Nama siswa baru atau pindahan'), teks,
+          tanpa.length ? h('div', { style: 'margin-top:8px' }, h('button', { type: 'button', class: 'sm', onclick: () => { N.teks = [N.teks.trim(), ...tanpa.map(s => s.nama + '\t' + s.nisn)].filter(Boolean).join('\n'); render(); } }, ikon('user-plus'), 'Ambil ' + tanpa.length + ' siswa aktif tanpa NIPD')) : null),
+        h('div', { class: 'np-atur' }, isiKecil('np-th', 'Tahun masuk (2 angka)', N.th || '', 'Otomatis', v => { N.th = v.slice(-2); }), h('p', { class: 'hint', style: 'margin:0' }, 'Otomatis: dari tanggal masuk di Dapodik, atau tahun ini kalau belum ada.'),
+          isiKecil('np-mulai', 'Mulai dari urut', N.mulai, R.puncak ? String(R.puncak.urut + 1) : '001', v => { N.mulai = v; }),
+          h('label', { class: 'np-cek2' }, h('input', { type: 'checkbox', checked: N.abjad, onchange: (e) => { N.abjad = e.target.checked; segar(); } }), 'Urutkan menurut abjad'))),
+      pratinjau),
+    pesan.length ? h('div', { class: 'panel pad' }, h('div', { class: 'baris antara' }, h('h3', { style: 'margin:0' }, 'Nomor yang sudah dibagikan'), tunggu.length ? biTombol('sm', 'copy', 'Salin yang belum masuk', () => npSalin(tunggu)) : null),
+      h('p', { class: 'hint' }, tunggu.length + ' belum terlihat di buku induk. Nomor ini menunggu siswanya ditarik dari Dapodik.'),
+      siap.siswa.length ? h('p', { class: 'msg info' }, siap.siswa.length + ' siswanya sudah ada di buku induk tanpa NIPD. ', biTombol('sm', 'check', 'Pasang nomornya', async () => {
+        await biMuat(); if (BI.galat){ render(); throw BI.galat; }
+        const g = npBagi(npPesan().filter(p => !BI.siswa.some(s => s.nis === p.nipd)));
+        await biSimpan({ siswa: g.siswa, riwayat: g.riwayat }, g.siswa.length + ' NIPD masuk ke buku induk.'); })) : null,
+      tunggu.length ? h('div', { class: 'tw' }, h('table', { class: 'np-tabel' }, h('thead', {}, h('tr', {}, ['NIPD', 'Nama siswa', 'Keterangan', ''].map(t => h('th', {}, t)))),
+        h('tbody', {}, tunggu.map(p => h('tr', {}, h('td', { class: 'no' }, p.nipd), h('td', { class: 'nm' }, p.nama), h('td', { class: 'cat' + (p.lain ? ' bentrok' : '') }, p.lain ? 'Bentrok dengan ' + npKet(p.lain) : 'Dibagikan ' + biTglIndo(p.tgl)),
+          h('td', {}, biTombol('sm ghost danger', null, 'Batalkan', async () => { if (confirm('Batalkan NIPD ' + p.nipd + ' untuk ' + p.nama + '? Nomor ini bisa diberikan lagi ke siswa lain.')) await npSimpanPesan(d => d.filter(x => !(x.nipd === p.nipd && x.nama === p.nama)), 'Nomor ' + p.nipd + ' dibatalkan.'); }))))))) : null,
+      masuk.length ? h('div', { class: 'baris', style: 'margin-top:12px' }, h('span', { class: 'status' }, masuk.length + ' nomor sudah masuk ke buku induk.'), biTombol('sm', null, 'Hapus dari catatan ini', () => { const h2 = new Set(masuk.map(p => p.nipd + p.nama)); return npSimpanPesan(d => d.filter(x => !h2.has(x.nipd + x.nama)), 'Catatan dirapikan.'); })) : null) : null
+  ].filter(Boolean));
+  cek(); segar();
+}
+
+/* ---------------- lengkapi data per kelas, lalu daftar untuk diketik di Dapodik ----------------
+   Isian disimpan di pelengkap, sama dengan halaman biodata. Yang sudah diketik di Dapodik dicatat di pelengkap.dapodik_diketik
+   beserta nilainya, jadi isian yang diubah lagi akan muncul kembali di daftar. */
+const LK_SET = {
+  periodik: ['Badan dan jarak', ['tinggi_badan', 'berat_badan', 'lingkar_kepala', 'jumlah_saudara', 'jarak_sekolah', 'waktu_tempuh']],
+  diri: ['Diri dan alamat', ['nik', 'no_kk', 'no_akta', 'agama_id_str', 'anak_keberapa', 'alamat_jalan', 'dusun', 'desa_kelurahan', 'nomor_telepon_seluler', 'sekolah_asal']],
+  ortu: ['Ayah dan ibu', ['nama_ayah', 'nik_ayah', 'tahun_lahir_ayah', 'pendidikan_ayah', 'pekerjaan_ayah_id_str', 'nama_ibu', 'nik_ibu', 'tahun_lahir_ibu', 'pendidikan_ibu', 'pekerjaan_ibu_id_str']]
+};
+const LK_SEMUA = ['nipd', ...Object.values(LK_SET).flatMap(x => x[1])];
+const LK_BATAS = { tinggi_badan: [90, 210], berat_badan: [15, 150], lingkar_kepala: [40, 70], jumlah_saudara: [0, 20], anak_keberapa: [1, 20], jarak_sekolah: [0, 100], waktu_tempuh: [1, 300], tahun_lahir_ayah: [1930, 2010], tahun_lahir_ibu: [1930, 2010] };
+const LK_LEBAR = { alamat_jalan: 200, nama_ayah: 180, nama_ibu: 180, sekolah_asal: 180, nik: 165, no_kk: 165, nik_ayah: 165, nik_ibu: 165 };
+const lkRapi = (k, v) => { const t = biIsi(k, v); return LK_BATAS[k] ? t.replace(/\s*(cm|kg|km|menit|orang)\.?$/i, '').replace(',', '.') : t; };
+function lkSalah(k, t){
+  if (!t) return '';
+  if (LK_BATAS[k]){ const [a, b] = LK_BATAS[k]; if (!/^\d+(\.\d+)?$/.test(t)) return 'harus angka'; if (+t < a || +t > b) return 'biasanya ' + a + ' sampai ' + b; if (!['jarak_sekolah', 'tinggi_badan', 'berat_badan', 'lingkar_kepala'].includes(k) && t.includes('.')) return 'harus angka bulat'; }
+  if (['nik', 'no_kk', 'nik_ayah', 'nik_ibu'].includes(k) && !/^\d{16}$/.test(t)) return 'harus 16 angka, sekarang ' + t.length;
+  return '';
+}
+const lkBelumDiketik = (s) => { const d = (s.pelengkap && s.pelengkap.dapodik_diketik) || {}; return LK_SEMUA.filter(k => !biTerkunci(s, k) && biNilai(s, k) && d[k] !== biNilai(s, k)); };
+async function lkSalinTeks(t){
+  try { await navigator.clipboard.writeText(t); }
+  catch (e){ const x = h('textarea', { style: 'position:fixed;opacity:0' }); x.value = t; document.body.append(x); x.select(); const ok = document.execCommand('copy'); x.remove(); if (!ok) throw new Error('Browser tidak mengizinkan menyalin.'); }
+}
+function biHalamanLengkapi(app){
+  const L = BI.lk, aktif = BI.siswa.filter(s => s.status === 'aktif'), kelas = [...new Set(aktif.map(s => s.kelas))].sort();
+  if (!kelas.includes(L.kelas)) L.kelas = kelas[0] || '';
+  const isiKelas = aktif.filter(s => s.kelas === L.kelas), jmlDraf = () => Object.values(L.draf).reduce((t, d) => t + Object.keys(d).length, 0);
+  const antre = isiKelas.filter(s => lkBelumDiketik(s).length);
+  const tab = (k, t) => h('button', { type: 'button', class: 'tab' + (L.hal === k ? ' on' : ''), 'aria-pressed': L.hal === k, onclick: () => { L.hal = k; render(); } }, t);
+  app.append(h('div', { class: 'head' }, h('button', { class: 'sm', onclick: () => { if (jmlDraf() && !confirm(jmlDraf() + ' isian belum disimpan. Tinggalkan halaman ini?')) return; L.draf = {}; BI.hal = ''; render(); } }, ikon('arrow-left'), 'Kembali'), h('h2', {}, 'Lengkapi Data Siswa')),
+    h('div', { class: 'tabs', role: 'group', 'aria-label': 'Langkah' }, tab('isi', 'Isi data'), tab('ketik', 'Ketik ke Dapodik (' + antre.length + ')')));
+  const pilKelas = h('select', { 'aria-label': 'Kelas', onchange: (e) => { L.kelas = e.target.value; render(); } }, kelas.map(k => h('option', { value: k, selected: k === L.kelas }, k || 'Belum masuk kelas')));
+
+  if (L.hal === 'ketik'){
+    app.append(h('div', { class: 'panel pad' }, h('div', { class: 'baris' }, pilKelas), h('p', { class: 'hint', style: 'margin-top:12px' }, 'Buka siswanya di Dapodik, tekan isian di bawah untuk menyalin, lalu tempel. Setelah semuanya disimpan di Dapodik, tekan Sudah diketik.'),
+      antre.length ? antre.map(s => { const k = lkBelumDiketik(s); return h('div', { class: 'lk-siswa' }, h('div', { class: 'baris antara' }, h('div', {}, h('b', {}, s.nama), h('span', { class: 'kecil' }, 'NISN ' + (s.nisn || '-'))),
+        biTombol('sm', 'check', 'Sudah diketik', async () => { const baru = { ...s, pelengkap: { ...s.pelengkap, dapodik_diketik: { ...(s.pelengkap.dapodik_diketik || {}), ...Object.fromEntries(k.map(x => [x, biNilai(s, x)])) } } };
+          await biStoreSiswa(baru, 'Diketik ke Dapodik', k.map(x => ({ f: x === 'nipd' ? 'NIPD' : BI_LABEL[x], l: '', b: biNilai(s, x) })), s.nama + ' ditandai sudah diketik.'); })),
+        h('div', { class: 'baris' }, k.map(x => { const v = /^tanggal_/.test(x) ? biTglIndo(biNilai(s, x)) : biNilai(s, x), b = h('button', { type: 'button', class: 'sm lk-salin', title: 'Salin' }, h('span', {}, x === 'nipd' ? 'NIPD' : BI_LABEL[x]), v);
+          b.onclick = () => aman(async () => { await lkSalinTeks(v); b.classList.add('sudah'); }); return b; }))); })
+        : h('p', { class: 'empty' }, 'Tidak ada yang perlu diketik untuk kelas ini.')));
+    return;
+  }
+
+  const kolom = LK_SET[L.set][1], kosong = (s) => kolom.filter(k => !biNilai(s, k)).length, baris = isiKelas.filter(s => !L.kurang || kosong(s) || L.draf[s.id]);
+  const info = h('span', {}), bilah = h('div', { class: 'bilah' }, info, biTombol('primary', 'check', 'Simpan', simpan));
+  const segar = () => { const n = jmlDraf(); info.textContent = n ? n + ' isian belum disimpan' : 'Belum ada yang diubah'; bilah.classList.toggle('ada', n > 0); };
+  const sel = [];
+  const catat = (s, k, inp) => { const v = lkRapi(k, inp.value), d = L.draf[s.id] || (L.draf[s.id] = {});
+    if (v === biNilai(s, k)) delete d[k]; else d[k] = v;
+    if (!Object.keys(d).length) delete L.draf[s.id];
+    const e = k in d ? lkSalah(k, v) : ''; inp.classList.toggle('salah', !!e); inp.title = e ? BI_LABEL[k] + ' ' + e : ''; segar(); };
+  async function simpan(){
+    const siswa = [], riwayat = [], salah = [];
+    for (const [id, d] of Object.entries(L.draf)){
+      const s = BI.siswa.find(x => x.id === id); if (!s) continue;
+      const n = { ...s, pelengkap: { ...s.pelengkap } };
+      for (const [k, v] of Object.entries(d)){ const e = lkSalah(k, v); if (e) salah.push(s.nama + ': ' + BI_LABEL[k] + ' ' + e); if (v) n.pelengkap[k] = v; else delete n.pelengkap[k]; }
+      biTurunan(n); const beda = biBeda(s, n); if (beda.length){ siswa.push(biKirim(n)); riwayat.push({ siswa_id: id, aksi: 'Dilengkapi per kelas', perubahan: beda }); }
+    }
+    if (salah.length) throw new Error('Periksa dulu. ' + salah.slice(0, 3).join('. ') + (salah.length > 3 ? '. Dan ' + (salah.length - 3) + ' lainnya' : '') + '.');
+    if (!siswa.length){ toast('Tidak ada perubahan.'); return; }
+    await biStore().simpan({ siswa, riwayat }); L.draf = {}; await biMuat(); render(); toast('Data ' + siswa.length + ' siswa disimpan.');
+  }
+  const pindah = (r, c) => { const x = sel[r] && sel[r][c]; if (x){ x.focus(); x.select(); return true; } };
+  const tubuh = baris.map((s, r) => { sel[r] = []; return h('tr', {}, h('th', { scope: 'row' }, s.nama), kolom.map((k, c) => {
+    if (biTerkunci(s, k)) return h('td', { class: 'dapo', 'data-l': BI_LABEL[k], title: 'Dari Dapodik' }, biNilai(s, k));
+    const d = L.draf[s.id], inp = h('input', { type: 'text', value: d && k in d ? d[k] : biNilai(s, k), 'aria-label': BI_LABEL[k] + ', ' + s.nama, autocomplete: 'off', inputmode: LK_BATAS[k] || /^(nik|no_kk|nomor_tel)/.test(k) ? 'decimal' : 'text' });
+    inp.oninput = () => catat(s, k, inp);
+    inp.onkeydown = (e) => { const arah = e.key === 'Enter' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (!arah) return; e.preventDefault(); for (let i = r + arah; i >= 0 && i < baris.length; i += arah) if (pindah(i, c)) return; };
+    /* Beberapa sel dari Excel: diisi ke bawah dan ke kanan mulai dari sel ini; sel yang dari Dapodik dilewati. */
+    inp.onpaste = (e) => { const t = e.clipboardData.getData('text').replace(/\r/g, '').replace(/\n+$/, ''); if (!/[\t\n]/.test(t)) return; e.preventDefault();
+      t.split('\n').forEach((b, i) => b.split('\t').forEach((v, j) => { const x = sel[r + i] && sel[r + i][c + j]; if (x){ x.value = bersihkan(v); x.oninput(); } })); };
+    sel[r][c] = inp; if (d && k in d) catat(s, k, inp);
+    return h('td', { 'data-l': BI_LABEL[k] }, inp); })); });
+  app.append(h('div', { class: 'panel' },
+    h('div', { class: 'tools' }, pilKelas, h('select', { 'aria-label': 'Kelompok isian', onchange: (e) => { L.set = e.target.value; render(); } }, Object.entries(LK_SET).map(([k, v]) => h('option', { value: k, selected: k === L.set }, v[0]))),
+      h('label', { class: 'np-cek2' }, h('input', { type: 'checkbox', checked: L.kurang, onchange: (e) => { L.kurang = e.target.checked; render(); } }), 'Hanya yang belum lengkap')),
+    baris.length ? h('div', { class: 'tw' }, h('table', { class: 'lk-tabel' }, h('thead', {}, h('tr', {}, h('th', {}, 'Nama siswa'), kolom.map(k => h('th', { style: 'min-width:' + (LK_LEBAR[k] || 112) + 'px' }, BI_LABEL[k])))), h('tbody', {}, tubuh))) : h('div', { class: 'empty' }, isiKelas.length ? 'Semua siswa di kelas ini sudah lengkap.' : 'Belum ada siswa aktif.'),
+    h('div', { class: 'foot' }, 'Tekan Enter untuk turun ke siswa berikutnya. Satu kolom dari Excel bisa ditempel sekaligus. Tulisan abu-abu berasal dari Dapodik.')), bilah);
+  segar();
 }
 
 /* ---------------- foto, status, tambah, semester ---------------- */
@@ -640,6 +892,7 @@ function biModalTambah(){
     if (!s.nama) throw new Error('Nama siswa wajib diisi.');
     const kembar = BI.siswa.find(x => x.status !== 'dibatalkan' && ((s.nisn && x.nisn === s.nisn) || (normNama(x.nama) === normNama(s.nama) && biNilai(x, 'tanggal_lahir') === biNilai(s, 'tanggal_lahir'))));
     if (kembar) throw new Error('Siswa ini tampaknya sudah ada: ' + kembar.nama + ' (NISN ' + (kembar.nisn || '-') + ').');
+    npTolakKembar(s);
     await biStoreSiswa(s, 'Ditambahkan manual', biBeda(null, s), s.nama + ' ditambahkan.', () => m.close());
   })]);
 }
@@ -1024,6 +1277,7 @@ async function biImporSiswa(file){
       ['nik', 'no_kk', 'nik_ayah', 'nik_ibu', 'nik_wali'].forEach(k => { if (isi[k] && o._angka[k] && isi[k].length >= 16){ delete isi[k]; masalah.push('Baris ' + o._no + ': ' + BI_LABEL[k] + ' tersimpan sebagai angka di Excel sehingga digit akhirnya tidak dapat dipercaya; dikosongkan.'); } });
       ['tanggal_lahir', 'tanggal_akhir', 'tanggal_masuk_sekolah'].forEach(k => { if (isi[k] && !/^\d{4}-\d\d-\d\d$/.test(isi[k])) masalah.push('Baris ' + o._no + ': ' + BI_LABEL[k] + ' "' + isi[k] + '" tidak dikenali; disimpan sebagai teks.'); });
       if (!isi.nama){ masalah.push('Baris ' + o._no + ': nama kosong, dilewati.'); return null; }
+      if (isi.nipd){ const p = BI.siswa.filter(s => s.nis === isi.nipd && s.status !== 'dibatalkan' && !npOrangSama(s, { nama: isi.nama, nisn: isi.nisn })); if (p.length) masalah.push('Baris ' + o._no + ': NIPD ' + isi.nipd + ' sudah dipakai ' + p.map(npKet).join(', ') + '.'); }
       const id = isi.nisn || normNama(isi.nama) + '|' + (isi.tanggal_lahir || '');
       if (terlihat.has(id)){ masalah.push('Baris ' + o._no + ': sama dengan baris ' + terlihat.get(id) + ', dilewati.'); return null; }
       terlihat.set(id, o._no);
@@ -1338,7 +1592,7 @@ function biPulihkan(){
       toast('Memulihkan ' + (i + b.length) + ' dari ' + d.siswa.length + '…', false, true);
       await biStore().simpan({ siswa: b.map(s => { const o = biKirim({ foto: null, ...s }); delete o.dasar; return o; }), semester: b.flatMap(s => smt.get(s.id) || []), riwayat: b.map(s => ({ siswa_id: s.id, aksi: 'Dipulihkan dari cadangan', perubahan: [] })) });
     }
-    await biSimpan(d.pengaturan ? { pengaturan: d.pengaturan } : {}, 'Buku induk dipulihkan.');
+    await biSimpan(d.pengaturan ? { pengaturan: { ...d.pengaturan, nipd_pesan: npPesan().length ? npPesan() : (d.pengaturan.nipd_pesan || []) } } : {}, 'Buku induk dipulihkan.');
   }, 'Pemulihan gagal:') });
 }
 
@@ -1355,7 +1609,7 @@ table{width:100%;border-collapse:collapse;font-size:9.5pt}th,td{border:1px solid
 @media screen{body{background:#dde3ea;padding:14px}.lembar{background:#fff;max-width:210mm;margin:0 auto 14px;padding:12mm 14mm;box-shadow:0 2px 10px #0003}}`;
 function biLembar(s, smt, foto, P){
   const v = (k) => { const t = biNilai(s, k); if (k === 'jenis_kelamin') return t === 'L' ? 'Laki-laki' : (t === 'P' ? 'Perempuan' : ''); return /^tanggal_/.test(k) ? biTglIndo(t) : t; };
-  const grup = (f, p) => '<div class="dua">' + f.map(([k, l, t]) => '<div' + (t === 'area' || k === 'alamat_jalan' ? ' class="p"' : '') + '><span>' + biEsc(l) + '</span><span>' + (biEsc(v(k)) || '-') + '</span></div>').join('') + '</div>';
+  const grup = (f, p) => '<div class="dua">' + f.filter(x => x[0] !== 'waktu_tempuh').map(([k, l, t]) => '<div' + (t === 'area' || k === 'alamat_jalan' ? ' class="p"' : '') + '><span>' + biEsc(l) + '</span><span>' + (biEsc(v(k)) || '-') + '</span></div>').join('') + '</div>';
   const kop = biKopHtml(P);
   const mapel = new Map(); smt.forEach((x, i) => x.nilai.forEach(n => { const k = normNama(n.mapel); if (!mapel.has(k)) mapel.set(k, { nama: n.mapel, v: {} }); mapel.get(k).v[i] = n.nilai; }));
   const rata = smt.map(x => x.nilai.length ? (x.nilai.reduce((t, n) => t + +n.nilai, 0) / x.nilai.length).toFixed(1).replace('.', ',') : '-');
@@ -1421,7 +1675,20 @@ document.head.append(h('style', { id: 'gaya-bi' }, `
 .bi-badan{flex:1;min-height:0;overflow-y:auto;padding:18px 20px}.bi-kaki{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;padding:13px 20px;border-top:1px solid var(--bd)}
 .bi-badan p{margin-bottom:10px}body:has(.bi-lapis) #global-toast{top:14px;bottom:auto}
 .bi .siapa>div:last-child{min-width:0}.bi .tpwrap td:nth-child(1) input[type=text]{min-width:170px}.bi .tpwrap td:nth-child(3) input[type=text]{min-width:190px}.bi .tpwrap td input[type=number]{min-width:66px}
+.np-atas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 32px}.np-atas>div:first-child{display:flex;flex-direction:column}
+.np-besar{font-size:40px;line-height:1.2;font-weight:750;color:var(--pri2);font-variant-numeric:tabular-nums}
+.bi .np-hasil{margin:8px 0 0;font-size:14.5px;line-height:1.5;color:var(--mut)}.bi .np-hasil.pakai{color:#8c1f1f;font-weight:600}.bi .np-hasil.bebas{color:var(--ok);font-weight:600}
+.np-buat{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:16px 24px;margin-bottom:18px}.np-buat textarea{width:100%;font-family:inherit;font-size:15px;min-height:170px;line-height:1.6}.np-atur{display:grid;gap:12px;align-content:start}
+.np-cek2{display:flex;align-items:center;gap:8px;font-size:14px;line-height:1.4}
+.lk-tabel th[scope=row]{position:sticky;left:0;z-index:1;background:#fff;font-size:14.5px;font-weight:600;color:var(--tx);white-space:normal;min-width:170px}.silima-wrap .lk-tabel td{padding:5px 6px}.silima-wrap .lk-tabel thead th{padding:9px 8px;white-space:normal;vertical-align:bottom}
+.silima-wrap .bi .lk-tabel input{width:100%;min-height:38px;padding:6px 9px}.silima-wrap .bi .lk-tabel input.salah{border-color:#b3261e;background:#fdf1f1}.silima-wrap .lk-tabel td.dapo{padding-left:16px;color:var(--mut)}
+.lk-siswa{padding:16px 0;border-top:1px solid var(--bd)}.bi .lk-salin{font-weight:650}.bi .lk-salin span{margin-right:6px;font-weight:400;color:var(--mut)}.bi .lk-salin.sudah{border-color:var(--ok);background:#eef7f1}
+.np-tabel td.no{font-weight:700;font-variant-numeric:tabular-nums}.np-tabel td.nm{white-space:normal}.np-tabel td.cat{white-space:normal;color:var(--mut);font-size:14px}.bi .np-tabel td.bentrok{color:#8c1f1f;font-weight:600}.np-tabel tr.lewat td{color:var(--mut);background:var(--soft)}.bi .np-aksi{margin-top:14px}
 @media (max-width:760px){
+.silima-wrap .bi .tools .np-cek2 input{width:18px;flex:none}.silima-wrap .lk-tabel,.silima-wrap .lk-tabel tbody{display:block}.lk-tabel thead{display:none}.silima-wrap .lk-tabel tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;padding:14px;border-bottom:1px solid var(--bd)}.silima-wrap .lk-tabel th[scope=row]{grid-column:1/-1;position:static;padding:0;border:0;font-size:16px}
+.silima-wrap .lk-tabel td{display:flex;flex-direction:column;justify-content:flex-end;padding:0;border:0;white-space:normal;min-width:0}.silima-wrap .lk-tabel td.dapo{justify-content:flex-start;padding:0;color:var(--tx)}.lk-tabel td::before{content:attr(data-l);margin-bottom:3px;font-size:13px;color:var(--mut)}
+.np-atas,.np-buat{grid-template-columns:minmax(0,1fr)}.np-besar{font-size:34px}
+.silima-wrap .np-tabel,.silima-wrap .np-tabel tbody{display:block}.np-tabel thead{display:none}.silima-wrap .np-tabel tr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:10px 2px;border-bottom:1px solid var(--bd)}.silima-wrap .np-tabel td{padding:0;border:0}.silima-wrap .np-tabel td.nm{flex:1 1 60%}.silima-wrap .np-tabel td.cat{flex:1 1 60%}.silima-wrap .np-tabel td:empty{display:none}
 .bi .siapa .lkp{font-size:14.5px}.bi .siapa .batang{width:70px;margin-right:8px}.bi .bilah .btn{white-space:nowrap}
 .bi .head .btn{flex:1 1 auto}.bi .head .isi{display:none}.bi .angka-bi{grid-template-columns:repeat(3,1fr);padding:12px 0}.angka-bi div{padding:0 14px}.angka-bi div:nth-child(3),.angka-bi div:nth-child(4){display:none}.bi>.tabs{gap:0 18px}.bi>.tabs .tab{padding:6px 0 8px}
 .silima-wrap .bi .tools input,.silima-wrap .bi .tools select{flex:1 1 100%;max-width:none;width:100%}.bi .tools .kanan{margin:0;width:100%}.bi .tools .kanan .btn{flex:1}
@@ -1447,7 +1714,7 @@ document.querySelectorAll('.nav-item[data-p="siswa"]').forEach(asal => {
 const dataPageLama = window.dataPage;
 window.dataPage = function (key, ...lain){
   if (key !== HAL) return dataPageLama(key, ...lain);
-  BI.buka = null; BI.galat = null; if (!BI.memuat) BI.dimuat = false;
+  BI.buka = null; BI.hal = ''; BI.galat = null; if (!BI.memuat) BI.dimuat = false;
   render();
 };
 /* Data pribadi tidak boleh tertinggal di layar atau memori setelah keluar. */
