@@ -710,6 +710,64 @@ async function lkSalinTeks(t){
   try { await navigator.clipboard.writeText(t); }
   catch (e){ const x = h('textarea', { style: 'position:fixed;opacity:0' }); x.value = t; document.body.append(x); x.select(); const ok = document.execCommand('copy'); x.remove(); if (!ok) throw new Error('Browser tidak mengizinkan menyalin.'); }
 }
+/* Tombol "Isi ke Dapodik": fungsi ini dijadikan bookmark dan berjalan di halaman Dapodik, jadi tidak boleh memakai apa pun dari luar dirinya.
+   Hanya mengisi kotak yang masih kosong atau nol, hanya bila ID siswanya cocok, dan tidak pernah menekan Simpan. */
+async function dapodikIsi(){
+  const kabar = (judul, baris, baik) => {
+    let d = document.getElementById('silima-kabar'); if (d) d.remove();
+    d = document.createElement('div'); d.id = 'silima-kabar';
+    d.style.cssText = 'position:fixed;right:18px;top:18px;z-index:2147483647;max-width:360px;padding:14px 18px;border-radius:10px;border:2px solid ' + (baik ? '#1f7a4d' : '#b3261e') + ';background:#fff;color:#16243f;font:15px/1.5 Arial,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3);cursor:pointer';
+    const b = document.createElement('b'); b.textContent = judul; d.append(b);
+    baris.forEach(t => { const p = document.createElement('div'); p.textContent = t; d.append(p); });
+    d.title = 'Klik untuk menutup'; d.onclick = () => d.remove(); document.body.append(d);
+  };
+  const E = window.Ext;
+  if (!E || !E.ComponentQuery) return kabar('Ini bukan halaman Dapodik', ['Klik bookmark ini saat Dapodik terbuka di menu Peserta Didik.']);
+  const baca = t => { try { const j = JSON.parse(t); return j && j.silima_dapodik === 1 && Array.isArray(j.siswa) ? j : null; } catch (e){ return null; } };
+  let baru = null;
+  try { baru = baca(await navigator.clipboard.readText()); } catch (e){}
+  if (baru) window.__silimaDapodik = baru;
+  if (!window.__silimaDapodik){ baru = baca(window.prompt('Tempel data dari SILIMA di sini (Ctrl + V), lalu OK:') || ''); if (baru) window.__silimaDapodik = baru; }
+  const D = window.__silimaDapodik;
+  if (!D) return kabar('Data SILIMA belum disalin', ['Di SILIMA, buka Lengkapi Data, tab Ketik ke Dapodik, lalu tekan Salin data kelas.']);
+  const tampak = x => E.ComponentQuery.query(x).filter(f => f.isVisible(true))[0];
+  const reg = tampak('registrasipesertadidikform'), per = tampak('pesertadidiklongitudinalform'), f = reg || per;
+  if (!f) return kabar('Formulirnya belum terbuka', ['Buka menu Peserta Didik di Dapodik.']);
+  if (!reg && f.isDisabled()) return kabar('Pilih siswanya dulu', ['Klik nama siswa di daftar, tunggu datanya muncul, lalu klik bookmark ini lagi.']);
+  const k = n => f.getForm().findField(n), kc = t => String(t == null ? '' : t).trim().toLowerCase();
+  const id = kc((k('peserta_didik_id') && k('peserta_didik_id').getValue()) || (f.getRecord() && f.getRecord().get('peserta_didik_id')));
+  const s = id && D.siswa.find(x => kc(x.id) === id);
+  let nama = ''; const g = tampak('pesertadidikgrid') || E.ComponentQuery.query('pesertadidikgrid')[0];
+  if (g){ const r = g.getStore().getRange().find(x => kc(x.get('peserta_didik_id')) === id); if (r) nama = r.get('nama'); }
+  if (!s) return kabar('Tidak ada data untuk ' + (nama || 'siswa ini'), ['Siswa ini tidak ada di data ' + (D.kelas || 'SILIMA') + ' yang disalin. Tidak ada yang diisi.']);
+  const isi = [], tetap = [], kosong = v => v == null || String(v).trim() === '' || Number(v) === 0;
+  if (reg){
+    const n = k('nipd');
+    if (!s.nipd) return kabar(s.nama, ['NIPD-nya belum dibuat di SILIMA. Tidak ada yang diisi.']);
+    if (String(n.getValue() || '').trim()) return kabar(s.nama, ['NIPD sudah ada: ' + n.getValue() + '. Tidak diubah.'], String(n.getValue()).trim() === s.nipd);
+    n.setValue(s.nipd); return kabar(s.nama, ['NIPD diisi ' + s.nipd + '.', 'Periksa, lalu tekan Simpan.'], true);
+  }
+  /* Dapodik membatasi beberapa kotak hanya 3 huruf, jadi 41.5 dibulatkan. */
+  const pas = v => String(v).length > 3 ? String(Math.round(Number(v))) : String(v);
+  const taruh = (kolom, nilai, label, satuan) => { const x = k(kolom); if (!x || nilai == null || nilai === '') return;
+    if (!kosong(x.getValue())){ if (Number(x.getValue()) !== Number(pas(nilai))) tetap.push(label + ' ' + x.getValue() + ' (SILIMA ' + nilai + ')'); return; }
+    if (Number(nilai) === 0) return; x.setValue(Number(pas(nilai))); isi.push(label + ' ' + pas(nilai) + satuan); };
+  taruh('tinggi_badan', s.tinggi, 'Tinggi', ' cm'); taruh('berat_badan', s.berat, 'Berat', ' kg'); taruh('lingkar_kepala', s.kepala, 'Lingkar kepala', ' cm'); taruh('jumlah_saudara_kandung', s.saudara, 'Saudara kandung', '');
+  if (s.jarak != null && s.jarak !== ''){
+    const rg = k('jarak_rumah_ke_sekolah_radiogroup'), lama = Number(Object.values(rg.getValue() || {})[0] || 0), km = k('jarak_rumah_ke_sekolah_km');
+    if (lama === 1 || lama === 2) { if (lama !== (Number(s.jarak) < 1 ? 1 : 2) || (lama === 2 && Number(km.getValue()) !== Number(pas(s.jarak)))) tetap.push('Jarak (SILIMA ' + s.jarak + ' km)'); }
+    else if (Number(s.jarak) < 1){ rg.setValue({ jarak_rumah_ke_sekolah: 1 }); isi.push('Jarak kurang dari 1 km'); }
+    else { rg.setValue({ jarak_rumah_ke_sekolah: 2 }); km.setDisabled(false); km.setValue(Number(pas(s.jarak))); isi.push('Jarak ' + pas(s.jarak) + ' km'); }
+  }
+  if (s.waktu){ const j = k('waktu_tempuh_ke_sekolah'), m = k('menit_tempuh_ke_sekolah'), w = Math.round(Number(s.waktu));
+    if (kosong(j.getValue()) && kosong(m.getValue())){ j.setValue(Math.floor(w / 60)); m.setValue(w % 60); isi.push('Waktu tempuh ' + w + ' menit'); }
+    else if (Number(j.getValue() || 0) * 60 + Number(m.getValue() || 0) !== w) tetap.push('Waktu tempuh (SILIMA ' + w + ' menit)'); }
+  kabar(s.nama, [isi.length ? 'Diisi: ' + isi.join(', ') + '.' : 'Tidak ada kotak kosong yang perlu diisi.'].concat(tetap.length ? ['Sudah ada isinya, tidak diubah: ' + tetap.join(', ') + '.'] : []).concat(isi.length ? ['Periksa, lalu tekan Simpan.'] : []), true);
+}
+function lkBahanDapodik(daftar, kelas){
+  return JSON.stringify({ silima_dapodik: 1, kelas, siswa: daftar.filter(s => s.peserta_didik_id).map(s => { const v = k => lkRapi(k, biNilai(s, k)); const a = k => /^\d+(\.\d+)?$/.test(v(k)) ? v(k) : '';
+    return { id: s.peserta_didik_id, nama: s.nama, nipd: s.nis || '', tinggi: a('tinggi_badan'), berat: a('berat_badan'), kepala: a('lingkar_kepala'), saudara: a('jumlah_saudara'), jarak: a('jarak_sekolah'), waktu: a('waktu_tempuh') }; }) });
+}
 function biHalamanLengkapi(app){
   const L = BI.lk, aktif = BI.siswa.filter(s => s.status === 'aktif'), kelas = [...new Set(aktif.map(s => s.kelas))].sort();
   if (!kelas.includes(L.kelas)) L.kelas = kelas[0] || '';
@@ -721,7 +779,13 @@ function biHalamanLengkapi(app){
   const pilKelas = h('select', { 'aria-label': 'Kelas', onchange: (e) => { L.kelas = e.target.value; render(); } }, kelas.map(k => h('option', { value: k, selected: k === L.kelas }, k || 'Belum masuk kelas')));
 
   if (L.hal === 'ketik'){
-    app.append(h('div', { class: 'panel pad' }, h('div', { class: 'baris' }, pilKelas), h('p', { class: 'hint', style: 'margin-top:12px' }, 'Buka siswanya di Dapodik, tekan isian di bawah untuk menyalin, lalu tempel. Setelah semuanya disimpan di Dapodik, tekan Sudah diketik.'),
+    app.append(h('div', { class: 'panel pad' }, h('div', { class: 'baris' }, pilKelas), isiKelas.length ? h('div', { class: 'lk-dapo' }, h('h3', {}, 'Isi otomatis'),
+        h('p', {}, 'Sekali saja: tampilkan bilah bookmark Chrome dengan Ctrl + Shift + B, lalu seret tombol ini ke sana. ', h('a', { class: 'lk-bm', href: 'javascript:(' + encodeURIComponent(String(dapodikIsi)) + ')()', draggable: 'true', onclick: (e) => { e.preventDefault(); toast('Jangan diklik di sini. Seret ke bilah bookmark, lalu klik saat Dapodik terbuka.', true); } }, 'Isi ke Dapodik')),
+        h('ol', {}, h('li', {}, 'Tekan ', biTombol('sm', 'copy', 'Salin data kelas', async () => { await lkSalinTeks(lkBahanDapodik(isiKelas, L.kelas)); toast('Data ' + isiKelas.length + ' siswa disalin. Buka Dapodik, menu Peserta Didik.'); }), ' untuk seluruh kelas.'),
+          h('li', {}, 'Di Dapodik, klik nama siswa, lalu klik bookmark. Tinggi, berat, saudara, jarak, dan waktu tempuh terisi. Periksa, lalu tekan Simpan.'),
+          h('li', {}, 'Untuk NIPD, tekan Registrasi di Dapodik, klik bookmark lagi, lalu Simpan.')),
+        h('p', { class: 'hint' }, 'Kotak yang sudah ada isinya tidak diubah.')) : null,
+      h('h3', {}, 'Belum diketik di Dapodik'), h('p', { class: 'hint' }, 'Isian lain bisa disalin satu per satu dari sini. Setelah disimpan di Dapodik, tekan Sudah diketik.'),
       antre.length ? antre.map(s => { const k = lkBelumDiketik(s); return h('div', { class: 'lk-siswa' }, h('div', { class: 'baris antara' }, h('div', {}, h('b', {}, s.nama), h('span', { class: 'kecil' }, 'NISN ' + (s.nisn || '-'))),
         biTombol('sm', 'check', 'Sudah diketik', async () => { const baru = { ...s, pelengkap: { ...s.pelengkap, dapodik_diketik: { ...(s.pelengkap.dapodik_diketik || {}), ...Object.fromEntries(k.map(x => [x, biNilai(s, x)])) } } };
           await biStoreSiswa(baru, 'Diketik ke Dapodik', k.map(x => ({ f: x === 'nipd' ? 'NIPD' : BI_LABEL[x], l: '', b: biNilai(s, x) })), s.nama + ' ditandai sudah diketik.'); })),
@@ -1682,6 +1746,7 @@ document.head.append(h('style', { id: 'gaya-bi' }, `
 .np-cek2{display:flex;align-items:center;gap:8px;font-size:14px;line-height:1.4}
 .lk-tabel th[scope=row]{position:sticky;left:0;z-index:1;background:#fff;font-size:14.5px;font-weight:600;color:var(--tx);white-space:normal;min-width:170px}.silima-wrap .lk-tabel td{padding:5px 6px}.silima-wrap .lk-tabel thead th{padding:9px 8px;white-space:normal;vertical-align:bottom}
 .silima-wrap .bi .lk-tabel input{width:100%;min-height:38px;padding:6px 9px}.silima-wrap .bi .lk-tabel input.salah{border-color:#b3261e;background:#fdf1f1}.silima-wrap .lk-tabel td.dapo{padding-left:16px;color:var(--mut)}
+.bi .lk-dapo{margin:16px 0 22px;padding:16px 18px;border-radius:8px;background:var(--soft)}.lk-dapo ol{margin:0 0 10px;padding-left:22px;line-height:1.5}.lk-dapo li{margin:8px 0}.bi .lk-bm{display:inline-block;padding:6px 14px;border-radius:7px;background:var(--pri);color:#fff;font-weight:650;text-decoration:none;cursor:grab}
 .lk-siswa{padding:16px 0;border-top:1px solid var(--bd)}.bi .lk-salin{font-weight:650}.bi .lk-salin span{margin-right:6px;font-weight:400;color:var(--mut)}.bi .lk-salin.sudah{border-color:var(--ok);background:#eef7f1}
 .np-tabel td.no{font-weight:700;font-variant-numeric:tabular-nums}.np-tabel td.nm{white-space:normal}.np-tabel td.cat{white-space:normal;color:var(--mut);font-size:14px}.bi .np-tabel td.bentrok{color:#8c1f1f;font-weight:600}.np-tabel tr.lewat td{color:var(--mut);background:var(--soft)}.bi .np-aksi{margin-top:14px}
 @media (max-width:760px){
